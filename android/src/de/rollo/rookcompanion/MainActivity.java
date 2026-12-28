@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
  private final int BG=0xff0e1424,PANEL=0xff1a2540,ACCENT=0xff8daaff,FG=0xffe6edff,MUTED=0xffa6b5d3;
  private SharedPreferences prefs;private LinearLayout root;private TextView status,sizeText;private Button show,hide,importButton;private PetView preview;
- private boolean importing,resumed,updating;private TextView notificationStatus;private Button updateButton;private Switch notificationToggle;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private boolean importing,resumed,updating;private TextView notificationStatus,pcStatus;private Button updateButton;private Switch notificationToggle;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final Runnable tick=new Runnable(){public void run(){if(resumed){refresh();h.postDelayed(this,700);}}};
  private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
  private GradientDrawable box(int color,int r){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(r));return b;}
@@ -50,11 +50,18 @@ public final class MainActivity extends Activity {
   Button access=button("Notification access settings",false);add(integration,access,48,8);access.setOnClickListener(v->notificationAccess());
   notificationToggle.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("chat_notifications",on).apply();if(on&&!ChatNotificationListener.allowed(this))notificationAccess();refresh();});
   add(root,integration,-2,18);
+  LinearLayout pc=card();add(pc,text("PC Codex status",18,FG,true),-2,0);
+  add(pc,text("Optional private Tailscale connection. Receives only a short status, never chat texts or commands.",13,MUTED,false),-2,5);
+  Switch pcToggle=toggle("Follow PC Codex status","pc_status",false);add(pc,pcToggle,48,3);
+  pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);
+  Button pair=button("Import PC pairing file",false);add(pc,pair,48,8);pair.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,6);});
+  Button forget=button("Forget PC connection",false);add(pc,forget,48,8);forget.setOnClickListener(v->{prefs.edit().remove("pc_url").remove("pc_token").putBoolean("pc_status",false).apply();pcToggle.setChecked(false);refresh();});
+  add(root,pc,-2,18);
   LinearLayout updates=card();add(updates,text("App updates",18,FG,true),-2,0);
   try{add(updates,text("Installed: v"+getPackageManager().getPackageInfo(getPackageName(),0).versionName,13,MUTED,false),-2,5);}catch(Exception ignored){}
   updateButton=button("Check GitHub for updates",true);add(updates,updateButton,48,10);updateButton.setOnClickListener(v->checkUpdate());add(root,updates,-2,18);
   add(root,text("PRIVATE BY DESIGN",12,ACCENT,true),-2,18);
-  add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used only for GitHub updates. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
+  add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used for GitHub updates and the optional private PC status connection. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
  }
  private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. Rook immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
  private void checkUpdate(){if(updating)return;updating=true;updateButton.setEnabled(false);updateButton.setText("Checking GitHub...");
@@ -73,6 +80,13 @@ public final class MainActivity extends Activity {
  private Switch toggle(String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(FG);s.setTextSize(15);s.setPadding(0,0,dp(5),0);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());return s;}
  private void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/webp"});startActivityForResult(i,4);}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+  if(request==6&&result==RESULT_OK&&data!=null&&data.getData()!=null){
+   try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();byte[] a=new byte[256];int n;while((n=in.read(a))!=-1){if(b.size()+n>4096)throw new java.io.IOException("Pairing file too large");b.write(a,0,n);}
+    org.json.JSONObject j=new org.json.JSONObject(b.toString("UTF-8"));String url=j.getString("url"),key=j.getString("token");
+    if(!PcStatusClient.valid(url,key))throw new java.io.IOException("Invalid pairing file");
+    prefs.edit().putString("pc_url",url).putString("pc_token",key).putBoolean("pc_status",true).apply();recreate();Toast.makeText(this,"PC paired. Show pet to connect.",Toast.LENGTH_LONG).show();
+   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Pairing failed").setMessage("Choose the private Rook pairing file from your PC.").setPositiveButton("Done",null).show();}return;
+  }
   if(request!=4||result!=RESULT_OK||data==null||data.getData()==null)return;
   Uri uri=data.getData();importing=true;status.setText("Importing sprite sheet...");refresh();io.submit(()->{
    try{SpriteAtlas.importSheet(this,uri);runOnUiThread(()->{if(isDestroyed())return;importing=false;prefs.edit().putLong("atlas_revision",System.currentTimeMillis()).apply();preview.reload();refresh();Toast.makeText(this,"Pet imported",Toast.LENGTH_SHORT).show();});}
@@ -98,6 +112,7 @@ public final class MainActivity extends Activity {
   boolean has=SpriteAtlas.get(this)!=null,allowed=Settings.canDrawOverlays(this),running=PetOverlayService.running;
   status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Rook is floating":allowed?"Ready to show":"Overlay permission needed");
   show.setText(!has?"Choose pet":!allowed?"Allow overlay":"Show pet");show.setEnabled(!importing&&!running);hide.setEnabled(running);importButton.setEnabled(!importing);
+  if(pcStatus!=null)pcStatus.setText(!prefs.getBoolean("pc_status",false)?"PC status off":!PetOverlayService.running?"Show the pet to connect":PetOverlayService.pcConnection);
   if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");
   show.setAlpha(show.isEnabled()?1f:.5f);hide.setAlpha(hide.isEnabled()?1f:.5f);
  }

@@ -2,7 +2,13 @@
 
 An independent Android floating pet companion. [Download the latest APK](https://github.com/Falafelrollo/codex-pet-android/releases/latest/download/Rook-Companion.apk). Import your own transparent Codex-compatible 192 x 208-cell sprite atlas, then allow display over other apps and show the companion. Drag it to move, tap to wave/jump, or hold to hide. Settings offer size, animation, optional roaming and manual animation previews.
 
-This project does not include or redistribute OpenAI's built-in pet art. Import only sprite sheets you are authorized to use. It supports v1 (1536 x 1872) and v2 (1536 x 2288) layouts. Manual status previews are local demos. Optional ChatGPT notification reactions wave when the official Android app posts a new notification. Android grants broad notification-listener access; Rook filters by package before processing and never reads notification text or transmits notification data. This does not detect live Codex work. Internet access is used only for checking and downloading GitHub releases. No Accessibility, screen capture, contact, microphone or broad storage permission. The foreground notification offers Hide. Android may hide overlays on sensitive screens; the app respects that.
+This project does not include or redistribute OpenAI's built-in pet art. Import only sprite sheets you are authorized to use. It supports v1 (1536 x 1872) and v2 (1536 x 2288) layouts. Manual status previews are local demos. Optional ChatGPT notification reactions wave when the official Android app posts a new notification. Android grants broad notification-listener access; Rook filters by package before processing and never reads notification text or transmits notification data. This does not detect live Codex work. Internet access is used for GitHub updates and the optional private status connection. No Accessibility, screen capture, contact, microphone or broad storage permission. The foreground notification offers Hide. Android may hide overlays on sensitive screens; the app respects that.
+
+## Optional PC status
+
+[Windows setup instructions](pc/README.md).
+
+A small Python status bridge can receive Codex lifecycle events via user-reviewed hooks and serve only an enum via a bearer-authenticated, loopback HTTP endpoint. Use private Tailscale HTTPS on port 8443 (never Funnel). Install the bridge independently of Codex, pair via a private JSON file containing url and token, and explicitly review the configured hooks inside Codex. The PC must be online and Codex must actually execute those hooks. This does not read chat transcripts or prompts or provide remote commands.
 
 ## Updating
 

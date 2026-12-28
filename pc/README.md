@@ -1,0 +1,11 @@
+# Private PC connection
+
+This optional bridge works only when the installed Codex client executes its reviewed lifecycle hooks. It does not expose a chat API, prompts, output, or remote commands. It never uses Tailscale Funnel.
+
+1. Copy status_bridge.py to a stable per-user application directory, such as %LOCALAPPDATA%/RookCompanion/status. Install Python 3 and Tailscale; connect the PC and phone to the same private tailnet.
+2. Run python status_bridge.py serve, preferably through an interactive-user Windows scheduled task at logon using pythonw.exe and no execution time limit. Do not start it as a child of Codex. The listener binds to 127.0.0.1:8782 only.
+3. Check tailscale serve status first. If port 8443 is unused, run tailscale serve --bg --https=8443 http://127.0.0.1:8782. Leave any existing Serve configurations intact.
+4. In the user's ~/.codex/hooks.json, add one command handler for each event in EVENTS in status_bridge.py. Preserve any existing hooks. Use the full Python and script paths, e.g. for PowerShell: & 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook. A handler has type command, command (the quoted command string), timeout 5. The top-level hooks object maps event names to arrays of objects, each containing a hooks array of handlers. Review and trust each Rook hook in Codex Settings > Hooks; do not bypass the trust mechanism.
+5. The local service creates token.json in %LOCALAPPDATA%/RookCompanion/status. Make a private JSON pairing file with url set to the PC's Tailscale HTTPS name including :8443/v1/status and token set to the token value from token.json. Never commit or share the pairing file. Transfer it securely to your phone and choose Import PC pairing file in Rook. Show the pet; it polls only while the overlay is visible and the screen is on.
+
+The bridge stores only hashed session IDs, coarse states, and timestamps; expired states are ignored. Stop normally maps to a completion wave, not a claim that the task succeeded; actual failures may not emit a hook. Phone-only notifications continue to work independently. To disable PC status, turn it off on the phone, stop/remove the scheduled task, remove only the added handlers, and run tailscale serve --https=8443 off.

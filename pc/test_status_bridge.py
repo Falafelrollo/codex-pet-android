@@ -1,0 +1,20 @@
+import json,tempfile,unittest
+from pathlib import Path
+from status_bridge import record,status,token
+class StatusTest(unittest.TestCase):
+ def test_events(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d)
+   def post(s,event,t=100):
+    record({"session_id":s,"hook_event_name":event,"prompt":"PRIVATE","transcript_path":"PRIVATE"},root,t)
+   self.assertEqual(status(root,100)["state"],"idle")
+   post("secret1","UserPromptSubmit"); self.assertEqual(status(root,100)["state"],"working")
+   post("secret2","PermissionRequest");self.assertEqual(status(root,100)["state"],"waiting")
+   post("secret2","SessionEnd");self.assertEqual(status(root,100)["state"],"working")
+   post("secret1","Stop");self.assertEqual(status(root,100)["state"],"ready")
+   self.assertEqual(status(root,161)["state"],"idle")
+   post("secret1","Interrupt");self.assertEqual(status(root,101)["state"],"interrupted")
+   for f in (root/"events").glob("*.json"):
+    self.assertNotIn("PRIVATE",f.read_text());self.assertNotIn("secret",f.name)
+   self.assertEqual(token(root),token(root))
+if __name__=="__main__":unittest.main()

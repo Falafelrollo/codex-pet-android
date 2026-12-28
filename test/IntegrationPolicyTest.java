@@ -20,6 +20,13 @@ final class IntegrationPolicyTest {
   assert !UpdatePolicy.valid(1,2,30000,"abc");
   assert UpdatePolicy.apkUrl("0.2").endsWith("/v0.2/Rook-Companion.apk");
   try{UpdatePolicy.apkUrl("../bad");throw new AssertionError();}catch(IllegalArgumentException expected){}
+  String token="a".repeat(43);
+  assert PcPairingPolicy.valid("https://pc.example.ts.net:8443/v1/status",token);
+  assert !PcPairingPolicy.valid("https://pc.example.ts.net.evil.example:8443/v1/status",token);
+  assert !PcPairingPolicy.valid("http://pc.example.ts.net:8443/v1/status",token);
+  assert !PcPairingPolicy.valid("https://pc.example.ts.net:443/v1/status",token);
+  assert !PcPairingPolicy.valid("https://pc.example.ts.net:8443/v1/status?x=y",token);
+  assert !PcPairingPolicy.valid("https://pc.example.ts.net:8443/v1/status","wrong");
   System.out.println("Notification isolation and update policy checks passed");
  }
 }
