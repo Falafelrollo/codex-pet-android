@@ -9,7 +9,7 @@ final class PetView extends View {
  private final Rect src=new Rect();private final RectF dst=new RectF();
  private PetModel.State base=PetModel.State.IDLE,temporary;private long baseAt=SystemClock.uptimeMillis(),tempAt,tempEnd;
  private boolean animate=true,enabled=true;
- PetView(Context c){super(c);reload();setContentDescription("Animated Rook pet");}
+ PetView(Context c){super(c);reload();setContentDescription("Animated companion pet");}
  void reload(){atlas=SpriteAtlas.get(getContext());invalidate();}
  void setAnimate(boolean value){animate=value;invalidate();}
  void setRenderEnabled(boolean value){enabled=value;invalidate();}

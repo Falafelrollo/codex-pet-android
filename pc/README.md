@@ -1,6 +1,8 @@
 # Optional PC status setup
 
-Rook Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes only coarse status, never transcripts, prompts or remote commands. Phone notifications do not require this setup.
+Codex Pet Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes only coarse status, never transcripts, prompts or remote commands. Phone notifications do not require this setup.
+
+Existing Rook Companion installations keep the same PC bridge, storage path, hooks and pairing for compatibility. No migration is required.
 
 ## 1. Start the bridge on Windows
 
@@ -66,7 +68,7 @@ For each event, use the same command with the actual full paths to your Python e
 }
 ```
 
-Replace the example paths before saving. With three-second timeouts the SessionEnd and Interrupt hooks stay within Codex's limits. Review the commands and trust the Rook hooks in **Codex Settings → Hooks**; do not bypass the trust mechanism.
+Replace the example paths before saving. With three-second timeouts the SessionEnd and Interrupt hooks stay within Codex's limits. Review the commands and trust the companion hooks in **Codex Settings → Hooks**; do not bypass the trust mechanism.
 
 Codex versions and task types may differ in which hooks they execute. Stop does not guarantee task success; certain failures may not cause a hook to fire.
 
@@ -83,7 +85,7 @@ The running status bridge creates `token.json` in `%LOCALAPPDATA%/RookCompanion/
 
 Use the HTTPS hostname shown in `tailscale serve status`, including port 8443 and `/v1/status`. The example above is not a real pairing file.
 
-Transfer the file privately to the phone. Open Rook Companion, tap **Import PC pairing file**, enable **Follow PC Codex status** and show the pet. Keep both devices connected to Tailscale. Never commit or publicly share the pairing file.
+Transfer the file privately to the phone. Open Codex Pet Companion, tap **Import PC pairing file**, enable **Follow PC Codex status** and show the pet. Keep both devices connected to Tailscale. Never commit or publicly share the pairing file.
 
 ## What travels across the connection?
 
@@ -97,7 +99,7 @@ The bridge records hashed session identifiers, coarse states and timestamps loca
 
 ## Disable or uninstall
 
-Turn off **Follow PC Codex status** on the phone. Stop and remove the Rook scheduled task and remove only the seven Rook hook handlers from your hook configuration. Then disable the dedicated Serve endpoint:
+Turn off **Follow PC Codex status** on the phone. Stop and remove the companion scheduled task and remove only the seven companion hook handlers from your hook configuration. Then disable the dedicated Serve endpoint:
 
 ```powershell
 tailscale serve --https=8443 off

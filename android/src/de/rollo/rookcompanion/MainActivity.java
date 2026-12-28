@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
  private LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(14),dp(16),dp(14));l.setBackground(box(PANEL,18));return l;}
  @Override public void onCreate(Bundle state){super.onCreate(state);prefs=getSharedPreferences(PetOverlayService.PREFS,MODE_PRIVATE);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(18),dp(20),dp(26));root.setBackgroundColor(BG);scroll.addView(root);setContentView(scroll);
-  add(root,text("ROOK / PERSONAL COMPANION",12,ACCENT,true),-2,0);add(root,text("Your little companion",27,FG,true),-2,5);
+  add(root,text("CODEX / PET COMPANION",12,ACCENT,true),-2,0);add(root,text("Your little companion",27,FG,true),-2,5);
   add(root,text("A floating pet for your Android phone",14,MUTED,false),-2,5);
   LinearLayout hero=card();hero.setGravity(Gravity.CENTER_HORIZONTAL);preview=new PetView(this);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(138),dp(150));size.gravity=Gravity.CENTER;hero.addView(preview,size);
   status=text("",14,FG,true);status.setGravity(Gravity.CENTER);add(hero,status,-2,6);add(root,hero,-2,18);
@@ -38,13 +38,20 @@ public final class MainActivity extends Activity {
   sizeText.setText("Pet size: "+PetModel.size(prefs.getInt("size",80))+" dp");
   Switch animate=toggle("Animate pet","animate",true);animate.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("animate",on).apply();preview.setAnimate(on);});add(options,animate,48,3);
   Switch roam=toggle("Gentle roaming","roam",false);add(options,roam,48,3);
+  Button pin=button("Use my pet as home-screen icon",false);add(options,pin,48,10);
+  pin.setOnClickListener(v->{if(SpriteAtlas.get(this)==null){choose();return;}
+   try{if(PetShortcut.pin(this))Toast.makeText(this,"Confirm the home-screen shortcut if prompted.",Toast.LENGTH_LONG).show();
+    else Toast.makeText(this,"This launcher does not support pet shortcuts.",Toast.LENGTH_LONG).show();}
+   catch(Exception e){Toast.makeText(this,"Could not create the home-screen shortcut.",Toast.LENGTH_LONG).show();}
+  });
+  add(options,text("Adds a shortcut with your imported pet. The app drawer keeps the default icon.",12,MUTED,false),-2,5);
   add(options,text("Animation preview (manual, not connected to Codex)",13,MUTED,false),-2,12);
   String[] names={"Idle","Walk right","Walk left","Wave","Jump","Failed","Waiting","Working","Review"};
   Spinner demo=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);demo.setAdapter(adapter);demo.setSelection(PetModel.fromIndex(prefs.getInt("demo",0)).ordinal());add(options,demo,48,3);
   demo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> v){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){prefs.edit().putInt("demo",i).apply();preview.setBase(PetModel.fromIndex(i));}});
   preview.setBase(PetModel.fromIndex(prefs.getInt("demo",0)));preview.setAnimate(prefs.getBoolean("animate",true));add(root,options,-2,18);
   LinearLayout integration=card();add(integration,text("ChatGPT notifications",18,FG,true),-2,0);
-  add(integration,text("Rook waves when ChatGPT posts a new notification. It cannot see live thinking or completion if no notification arrives.",13,MUTED,false),-2,5);
+  add(integration,text("Your pet waves when ChatGPT posts a new notification. It cannot see live thinking or completion if no notification arrives.",13,MUTED,false),-2,5);
   notificationToggle=toggle("React to ChatGPT notifications","chat_notifications",false);add(integration,notificationToggle,48,4);
   notificationStatus=text("",13,MUTED,false);add(integration,notificationStatus,-2,3);
   Button access=button("Notification access settings",false);add(integration,access,48,8);access.setOnClickListener(v->notificationAccess());
@@ -63,15 +70,15 @@ public final class MainActivity extends Activity {
   add(root,text("PRIVATE BY DESIGN",12,ACCENT,true),-2,18);
   add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used for GitHub updates and the optional private PC status connection. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
  }
- private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. Rook immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
+ private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. The companion immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
  private void checkUpdate(){if(updating)return;updating=true;updateButton.setEnabled(false);updateButton.setText("Checking GitHub...");
   io.submit(()->{try{GitUpdater.Release r=GitUpdater.check(this);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();release=r;
    if(r==null)new AlertDialog.Builder(this).setTitle("You're up to date").setPositiveButton("Done",null).show();
-   else new AlertDialog.Builder(this).setTitle("Rook Companion v"+r.version).setMessage("A newer signed APK is available on GitHub. Download and verify before installing?").setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->downloadUpdate(r)).show();});}
+   else new AlertDialog.Builder(this).setTitle("Codex Pet Companion v"+r.version).setMessage("A newer signed APK is available on GitHub. Download and verify before installing?").setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->downloadUpdate(r)).show();});}
    catch(Exception e){updateError(e);}});
  }
  private void downloadUpdate(GitUpdater.Release r){if(updating)return;if(!getPackageManager().canRequestPackageInstalls()){
-  new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Rook Companion. Enable it and check again.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;}
+  new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Codex Pet Companion. Enable it and check again.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;}
   updating=true;updateButton.setEnabled(false);updateButton.setText("Downloading and verifying...");
   io.submit(()->{try{GitUpdater.download(this,r);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateProvider.APK,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){updateError(e);}});}catch(Exception e){updateError(e);}});
  }
@@ -85,7 +92,7 @@ public final class MainActivity extends Activity {
     org.json.JSONObject j=new org.json.JSONObject(b.toString("UTF-8"));String url=j.getString("url"),key=j.getString("token");
     if(!PcStatusClient.valid(url,key))throw new java.io.IOException("Invalid pairing file");
     prefs.edit().putString("pc_url",url).putString("pc_token",key).putBoolean("pc_status",true).apply();recreate();Toast.makeText(this,"PC paired. Show pet to connect.",Toast.LENGTH_LONG).show();
-   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Pairing failed").setMessage("Choose the private Rook pairing file from your PC.").setPositiveButton("Done",null).show();}return;
+   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Pairing failed").setMessage("Choose the private PC pairing file from your PC.").setPositiveButton("Done",null).show();}return;
   }
   if(request!=4||result!=RESULT_OK||data==null||data.getData()==null)return;
   Uri uri=data.getData();importing=true;status.setText("Importing sprite sheet...");refresh();io.submit(()->{
@@ -96,7 +103,7 @@ public final class MainActivity extends Activity {
  private void showPet(){
   if(SpriteAtlas.get(this)==null){choose();return;}
   if(!Settings.canDrawOverlays(this)){
-   new AlertDialog.Builder(this).setTitle("Allow display over other apps").setMessage("Android requires this permission for the floating character. Enable Rook Companion in system settings, return here, and tap Show pet.")
+   new AlertDialog.Builder(this).setTitle("Allow display over other apps").setMessage("Android requires this permission for the floating character. Enable Codex Pet Companion in system settings, return here, and tap Show pet.")
     .setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->{
      try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}
     }).show();return;
@@ -110,7 +117,7 @@ public final class MainActivity extends Activity {
  private void launchPet(){try{startForegroundService(new Intent(this,PetOverlayService.class).setAction(PetOverlayService.SHOW));}catch(Exception e){Toast.makeText(this,"Could not start the pet. Check overlay permission.",Toast.LENGTH_LONG).show();}}
  private void refresh(){
   boolean has=SpriteAtlas.get(this)!=null,allowed=Settings.canDrawOverlays(this),running=PetOverlayService.running;
-  status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Rook is floating":allowed?"Ready to show":"Overlay permission needed");
+  status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Pet is floating":allowed?"Ready to show":"Overlay permission needed");
   show.setText(!has?"Choose pet":!allowed?"Allow overlay":"Show pet");show.setEnabled(!importing&&!running);hide.setEnabled(running);importButton.setEnabled(!importing);
   if(pcStatus!=null)pcStatus.setText(!prefs.getBoolean("pc_status",false)?"PC status off":!PetOverlayService.running?"Show the pet to connect":PetOverlayService.pcConnection);
   if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");

@@ -18,7 +18,7 @@ final class IntegrationPolicyTest {
   assert !UpdatePolicy.valid(1,2,0,"a".repeat(64));
   assert !UpdatePolicy.valid(1,2,40000000,"a".repeat(64));
   assert !UpdatePolicy.valid(1,2,30000,"abc");
-  assert UpdatePolicy.apkUrl("0.2").endsWith("/v0.2/Rook-Companion.apk");
+  assert UpdatePolicy.apkUrl("0.2").endsWith("/v0.2/Codex-Pet-Companion.apk");
   try{UpdatePolicy.apkUrl("../bad");throw new AssertionError();}catch(IllegalArgumentException expected){}
   String token="a".repeat(43);
   assert PcPairingPolicy.valid("https://pc.example.ts.net:8443/v1/status",token);

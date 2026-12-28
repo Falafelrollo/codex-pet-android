@@ -63,7 +63,7 @@ public final class PetOverlayService extends Service {
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
-  nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Rook floating pet",NotificationManager.IMPORTANCE_LOW));
+  nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Codex Pet Companion",NotificationManager.IMPORTANCE_LOW));
   prefs.registerOnSharedPreferenceChangeListener(settings);
   IntentFilter f=new IntentFilter();f.addAction(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_SCREEN_OFF);registerReceiver(display,f);
   screen=getSystemService(PowerManager.class).isInteractive();
@@ -74,7 +74,7 @@ public final class PetOverlayService extends Service {
   PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent hide=PendingIntent.getService(this,2,new Intent(this,PetOverlayService.class).setAction(HIDE),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   startForeground(NOTICE,new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_view)
-    .setContentTitle("Rook is floating").setContentText("Tap for settings, or hold the pet to hide.").setContentIntent(open)
+    .setContentTitle("Pet is floating").setContentText("Tap for settings, or hold the pet to hide.").setContentIntent(open)
     .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Hide pet",hide).build()).setOngoing(true).setOnlyAlertOnce(true).build());
   if(attached)return START_NOT_STICKY;
   if(!Settings.canDrawOverlays(this)||SpriteAtlas.get(this)==null){stopSelf();return START_NOT_STICKY;}
@@ -82,7 +82,7 @@ public final class PetOverlayService extends Service {
    windows=getSystemService(WindowManager.class);pet=new PetView(this);
    layout=new WindowManager.LayoutParams(dp(80),dp(87),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
-   layout.gravity=Gravity.TOP|Gravity.LEFT;layout.setTitle("Rook floating companion");
+   layout.gravity=Gravity.TOP|Gravity.LEFT;layout.setTitle("Codex Pet Companion");
    fit(false);pet.setOnTouchListener((v,e)->touch(e));windows.addView(pet,layout);attached=true;running=true;instance=this;
    pet.setRenderEnabled(screen);applySettings();resetPc();pet.play(PetModel.State.WAVE,1);
   }catch(Exception e){stopSelf();}

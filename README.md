@@ -1,21 +1,21 @@
-# Rook Companion
+# Codex Pet Companion
 
 **A little animated desktop companion, now on Android.**
 
-Rook floats over your other apps, reacts to ChatGPT notifications and can follow the activity of Codex running on your own PC. You can drag it around, customize the size and keep it nearby while reading, browsing or working.
+Your pet floats over your other apps, reacts to ChatGPT notifications and can follow the activity of Codex running on your own PC. You can drag it around, customize the size and keep it nearby while reading, browsing or working.
 
 > Independent companion project. Not an official OpenAI or Tailscale product. No built-in pet artwork is distributed.
 
 ## Get started
 
-[**Download Rook Companion for Android**](https://github.com/Falafelrollo/codex-pet-android/releases/latest/download/Rook-Companion.apk) · [Releases and changelog](https://github.com/Falafelrollo/codex-pet-android/releases)
+[**Download Codex Pet Companion for Android**](https://github.com/Falafelrollo/codex-pet-android/releases/latest/download/Codex-Pet-Companion.apk) · [Releases and changelog](https://github.com/Falafelrollo/codex-pet-android/releases)
 
 Requires Android 8 (API 26) or newer. No PC connection is required to use the floating pet.
 
 1. Download and install the APK. Android may ask you to allow installation from the browser or file manager you used.
-2. Open **Rook Companion** and choose **Import pet sprite sheet**. Select a compatible transparent PNG or WebP that you have permission to use.
+2. Open **Codex Pet Companion** and choose **Import pet sprite sheet**. Select a compatible transparent PNG or WebP that you have permission to use.
 3. Tap **Show pet over apps** and grant the Android display-over-other-apps permission when requested.
-4. Return to Rook and tap **Show pet over apps** again.
+4. Return to the app and tap **Show pet over apps** again.
 
 ### Meet your companion
 
@@ -25,10 +25,13 @@ Requires Android 8 (API 26) or newer. No PC connection is required to use the fl
 | Drag | Move it anywhere on the screen |
 | Long press | Hide the pet |
 | Appearance | Adjust size, animation and gentle roaming |
+| Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
 | Animation preview | Try the available animation states manually |
 | Persistent notification | Open settings or hide the pet |
 
-Android can hide overlays on sensitive screens. Rook respects that behavior.
+The default launcher icon is an original blue robot. The optional home-screen shortcut uses the sprite you imported locally; the app drawer keeps the default icon.
+
+Android can hide overlays on sensitive screens. The app respects that behavior.
 
 ## Two ways to connect
 
@@ -43,12 +46,12 @@ Both integrations are optional and can be used together. The companion still wor
 
 ### 1. Phone notifications
 
-1. Open Rook Companion.
+1. Open Codex Pet Companion.
 2. Turn on **React to ChatGPT notifications**.
-3. Open Android's **Notification access** settings and allow Rook Companion.
+3. Open Android's **Notification access** settings and allow Codex Pet Companion.
 4. Show the pet and keep ChatGPT notifications enabled. New qualifying ChatGPT notifications trigger a wave.
 
-Android gives a notification listener broad access at the system level. Rook's implementation immediately ignores packages other than the official ChatGPT app and never reads notification text. Reactions happen locally. It cannot detect live reasoning or working status from the phone alone, or react to events for which no notification was posted.
+Android gives a notification listener broad access at the system level. The app immediately ignores packages other than the official ChatGPT app and never reads notification text. Reactions happen locally. It cannot detect live reasoning or working status from the phone alone, or react to events for which no notification was posted.
 
 ### 2. Live PC Codex status
 
@@ -58,27 +61,27 @@ Use this if you want your pet to respond while Codex is working on your PC. Tail
 flowchart LR
     A[Codex lifecycle hooks] --> B[Local status bridge]
     B --> C[Private Tailscale HTTPS]
-    C --> D[Rook Companion]
+    C --> D[Codex Pet Companion]
     E[ChatGPT Android notifications] --> D
 ```
 
 1. Set up the [PC status bridge](pc/README.md) on your Windows computer.
-2. Review and trust the Rook lifecycle hooks in **Codex Settings → Hooks**.
+2. Review and trust the companion lifecycle hooks in **Codex Settings → Hooks**.
 3. Connect the phone and PC to your private Tailscale network.
-4. Transfer the private pairing JSON to your phone. In Rook, select **Import PC pairing file**.
+4. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
 5. Enable **Follow PC Codex status** and show the pet.
 
 The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online.
 
 ## Updating
 
-Open Rook Companion and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, Rook verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
+Open Codex Pet Companion and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, the app verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
 
-Your imported sprite and settings are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
+Existing installs from the earlier Rook Companion releases can update in place. Your imported sprite and settings are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
 
 ## Sprite sheets
 
-Rook supports transparent sprite atlases with 192 × 208 pixel cells in an eight-column grid:
+The app supports transparent sprite atlases with 192 × 208 pixel cells in an eight-column grid:
 
 | Layout | Image size |
 | --- | --- |
@@ -102,10 +105,10 @@ No accessibility automation, screen capture, broad storage, microphone or contac
 | Problem | What to check |
 | --- | --- |
 | Pet is not visible | Import a valid sprite and allow display over other apps. Then tap Show pet. |
-| No notification reaction | Check that ChatGPT notification permission and Rook's notification access are enabled. A foreground chat may not emit a notification. |
+| No notification reaction | Check that ChatGPT notification permission and the companion's notification access are enabled. A foreground chat may not emit a notification. |
 | PC unavailable | Check that the PC is awake, the status bridge is running and both devices are connected to Tailscale. |
-| PC status does not change | Check the seven Rook hooks in Codex Settings and ensure the paired PC is running a Codex task that emits those hooks. |
-| Hook timeout warning | Codex may cap SessionEnd and Interrupt hooks at three seconds. The short Rook hooks can use that limit. |
+| PC status does not change | Check the seven companion hooks in Codex Settings and ensure the paired PC is running a Codex task that emits those hooks. |
+| Hook timeout warning | Codex may cap SessionEnd and Interrupt hooks at three seconds. The short companion hooks can use that limit. |
 | APK download hangs | Open the release page in another browser. For future releases use the in-app updater. |
 
 ## Build and contribute

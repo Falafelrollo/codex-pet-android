@@ -9,7 +9,7 @@ final class GitUpdater {
  static final class Release {final int code;final String version,sha;final long size;Release(int c,String v,String h,long s){code=c;version=v;sha=h;size=s;}}
  static int installed(Context c)throws Exception{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionCode;}
  static InputStream connect(String url)throws Exception{
-  for(int i=0;i<6;i++){if(!UpdatePolicy.allowedRedirect(url))throw new IOException("Untrusted update address");HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","RookCompanion");int code=c.getResponseCode();
+  for(int i=0;i<6;i++){if(!UpdatePolicy.allowedRedirect(url))throw new IOException("Untrusted update address");HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","CodexPetCompanion");int code=c.getResponseCode();
    if(code>=300&&code<400){String location=c.getHeaderField("Location");c.disconnect();if(location==null)throw new IOException("Invalid redirect");url=new URL(new URL(url),location).toString();continue;}
    if(code!=200){c.disconnect();throw new IOException("GitHub returned HTTP "+code);}
    return new FilterInputStream(c.getInputStream()){public void close()throws IOException{try{super.close();}finally{c.disconnect();}}};

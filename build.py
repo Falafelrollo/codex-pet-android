@@ -1,5 +1,5 @@
 from pathlib import Path
-import argparse, os, subprocess, zipfile, secrets, hashlib, tempfile, json, xml.etree.ElementTree as ET
+import argparse, os, subprocess, zipfile, secrets, hashlib, tempfile, json, shutil, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser()
 parser.add_argument("--toolchain",type=Path)
@@ -37,7 +37,7 @@ if not key.exists():
     subprocess.run([str(jdk/"keytool.exe"),"-genkeypair","-keystore",str(key),"-storetype","PKCS12","-alias","rook","-keyalg","RSA","-keysize","3072","-validity","10000","-dname","CN=Rook Companion Local Build","-storepass:env","ROOK_SIGNING_PASSWORD"],env=env,check=True)
     pwfile.write_text(password,encoding="utf-8")
 else:env["ROOK_SIGNING_PASSWORD"]=pwfile.read_text(encoding="utf-8").strip()
-apk=build/"Rook-Companion.apk";signer=[str(jdk/"java.exe"),"-jar",str(buildtools/"lib/apksigner.jar")]
+apk=build/"Codex-Pet-Companion.apk";signer=[str(jdk/"java.exe"),"-jar",str(buildtools/"lib/apksigner.jar")]
 subprocess.run(signer+["sign","--ks",str(key),"--ks-key-alias","rook","--ks-pass","env:ROOK_SIGNING_PASSWORD","--key-pass","env:ROOK_SIGNING_PASSWORD","--out",str(apk),str(work/"aligned.apk")],check=True,env=env)
 run(*signer,"verify","--verbose",apk)
 run(buildtools/"aapt2.exe","dump","badging",apk)
@@ -49,3 +49,6 @@ print("APK_READY",apk,apk.stat().st_size,"SHA256",hashlib.sha256(apk.read_bytes(
 manifest=ET.parse(src/"AndroidManifest.xml").getroot()
 ns="{http://schemas.android.com/apk/res/android}"
 (build/"update.json").write_text(json.dumps({"versionCode":int(manifest.attrib[ns+"versionCode"]),"versionName":manifest.attrib[ns+"versionName"],"size":apk.stat().st_size,"sha256":hashlib.sha256(apk.read_bytes()).hexdigest()},indent=2),encoding="utf-8")
+
+# Older installed versions request the previous asset filename. Keep the two APKs identical.
+shutil.copyfile(apk,build/"Rook-Companion.apk")
