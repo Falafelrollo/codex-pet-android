@@ -1,0 +1,12 @@
+package de.rollo.rookcompanion;
+public final class PetModelTest {
+ static void check(boolean b){if(!b)throw new AssertionError();}
+ public static void main(String[] args){
+  check(PetModel.dimensions(1536,1872));check(PetModel.dimensions(1536,2288));check(!PetModel.dimensions(1536,1800));check(!PetModel.dimensions(500,500));
+  int count=0;for(PetModel.State s:PetModel.State.values()){count+=s.frames;for(long x=-5;x<20000;x+=17){int f=PetModel.frame(s,x);check(f>=0&&f<s.frames);check((f+1)*192<=1536);check((s.row+1)*208<=1872);}}
+  check(count==57);check(PetModel.frame(PetModel.State.IDLE,0)==0);check(PetModel.frame(PetModel.State.IDLE,1680)==1);
+  check(PetModel.fromRatio(.5f,100)==50);check(PetModel.fromRatio(2f,100)==100);check(PetModel.fromRatio(-1f,100)==0);check(PetModel.fromRatio(Float.NaN,100)==0);
+  check(PetModel.clamp(30,0)==0);check(PetModel.size(10)==48);check(PetModel.size(160)==120);
+  System.out.println("57-frame layout, timing, position and size checks passed");
+ }
+}

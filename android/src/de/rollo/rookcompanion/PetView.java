@@ -1,0 +1,31 @@
+package de.rollo.rookcompanion;
+import android.content.Context;
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.View;
+final class PetView extends View {
+ private Bitmap atlas;
+ private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Rect src=new Rect();private final RectF dst=new RectF();
+ private PetModel.State base=PetModel.State.IDLE,temporary;private long baseAt=SystemClock.uptimeMillis(),tempAt,tempEnd;
+ private boolean animate=true,enabled=true;
+ PetView(Context c){super(c);reload();setContentDescription("Animated Rook pet");}
+ void reload(){atlas=SpriteAtlas.get(getContext());invalidate();}
+ void setAnimate(boolean value){animate=value;invalidate();}
+ void setRenderEnabled(boolean value){enabled=value;invalidate();}
+ void setBase(PetModel.State state){if(state!=base){base=state;baseAt=SystemClock.uptimeMillis();invalidate();}}
+ void play(PetModel.State state,int repeat){temporary=state;tempAt=SystemClock.uptimeMillis();tempEnd=tempAt+PetModel.duration(state)*Math.max(1,repeat);invalidate();}
+ void clearTemporary(){temporary=null;invalidate();}
+ @Override protected void onDraw(Canvas c){
+  super.onDraw(c);if(atlas==null||!enabled)return;
+  long now=SystemClock.uptimeMillis();if(temporary!=null&&now>=tempEnd)temporary=null;
+  PetModel.State state=temporary==null?base:temporary;long clock=temporary==null?baseAt:tempAt;
+  int i=animate?PetModel.frame(state,now-clock):0;
+  src.set(i*PetModel.CELL_W,state.row*PetModel.CELL_H,(i+1)*PetModel.CELL_W,(state.row+1)*PetModel.CELL_H);
+  float scale=Math.min(getWidth()/(float)PetModel.CELL_W,getHeight()/(float)PetModel.CELL_H);
+  float w=scale*PetModel.CELL_W,h=scale*PetModel.CELL_H;dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
+  paint.setFilterBitmap(false);c.drawBitmap(atlas,src,dst,paint);
+  if(enabled&&animate&&isShown()&&getWindowVisibility()==VISIBLE)postInvalidateDelayed(state==PetModel.State.IDLE?100:64);
+ }
+ @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);if(v==VISIBLE)invalidate();}
+}
