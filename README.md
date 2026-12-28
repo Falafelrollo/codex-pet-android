@@ -118,6 +118,6 @@ python build.py --sdk <Android SDK directory> --jdk <JDK home>
 
 A portable toolchain with the same layout as the OpenReader Remote toolchain can be used with `python build.py --toolchain <path>`. The build runs the Java tests, compiles the APK and signs with a separate local development key. Output is in `build/`.
 
-Local development builds signed with a different key cannot update the official release in place. Signing keys, pairing tokens, private state and sprite art must never be committed.
+Local development builds signed with a different key cannot update the published release in place. Signing keys, pairing tokens, private state and sprite art must never be committed.
 
 Found a bug or have an idea? [Open an issue](https://github.com/Falafelrollo/codex-pet-android/issues).
