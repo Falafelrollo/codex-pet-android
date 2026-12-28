@@ -1,5 +1,5 @@
 from pathlib import Path
-import argparse, os, subprocess, zipfile, secrets, hashlib, tempfile
+import argparse, os, subprocess, zipfile, secrets, hashlib, tempfile, json, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser()
 parser.add_argument("--toolchain",type=Path)
@@ -19,6 +19,8 @@ def run(*items):subprocess.run([str(x) for x in items],check=True)
 test=work/"test";test.mkdir()
 run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/PetModel.java",root/"test/PetModelTest.java")
 run(jdk/"java.exe","-cp",test,"de.rollo.rookcompanion.PetModelTest")
+run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/NotificationPolicy.java",src/"src/de/rollo/rookcompanion/UpdatePolicy.java",root/"test/IntegrationPolicyTest.java")
+run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.IntegrationPolicyTest")
 run(buildtools/"aapt2.exe","compile","--dir",src/"res","-o",work/"resources.zip")
 run(buildtools/"aapt2.exe","link","-I",androidjar,"--manifest",src/"AndroidManifest.xml","-o",work/"unsigned.apk",work/"resources.zip")
 run(jdk/"javac.exe","-encoding","UTF-8","-source","8","-target","8","-classpath",androidjar,"-d",classes,*list((src/"src").rglob("*.java")))
@@ -43,3 +45,7 @@ with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None and "classes.dex" in z.namelist()
     assert not any(n.startswith("assets/") or n.endswith(".webp") for n in z.namelist()),"No built-in art in distributable APK"
 print("APK_READY",apk,apk.stat().st_size,"SHA256",hashlib.sha256(apk.read_bytes()).hexdigest())
+
+manifest=ET.parse(src/"AndroidManifest.xml").getroot()
+ns="{http://schemas.android.com/apk/res/android}"
+(build/"update.json").write_text(json.dumps({"versionCode":int(manifest.attrib[ns+"versionCode"]),"versionName":manifest.attrib[ns+"versionName"],"size":apk.stat().st_size,"sha256":hashlib.sha256(apk.read_bytes()).hexdigest()},indent=2),encoding="utf-8")

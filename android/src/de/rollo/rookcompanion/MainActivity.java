@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
  private final int BG=0xff0e1424,PANEL=0xff1a2540,ACCENT=0xff8daaff,FG=0xffe6edff,MUTED=0xffa6b5d3;
  private SharedPreferences prefs;private LinearLayout root;private TextView status,sizeText;private Button show,hide,importButton;private PetView preview;
- private boolean importing,resumed;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private boolean importing,resumed,updating;private TextView notificationStatus;private Button updateButton;private Switch notificationToggle;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final Runnable tick=new Runnable(){public void run(){if(resumed){refresh();h.postDelayed(this,700);}}};
  private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
  private GradientDrawable box(int color,int r){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(r));return b;}
@@ -43,9 +43,33 @@ public final class MainActivity extends Activity {
   Spinner demo=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);demo.setAdapter(adapter);demo.setSelection(PetModel.fromIndex(prefs.getInt("demo",0)).ordinal());add(options,demo,48,3);
   demo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> v){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){prefs.edit().putInt("demo",i).apply();preview.setBase(PetModel.fromIndex(i));}});
   preview.setBase(PetModel.fromIndex(prefs.getInt("demo",0)));preview.setAnimate(prefs.getBoolean("animate",true));add(root,options,-2,18);
+  LinearLayout integration=card();add(integration,text("ChatGPT notifications",18,FG,true),-2,0);
+  add(integration,text("Rook waves when ChatGPT posts a new notification. It cannot see live thinking or completion if no notification arrives.",13,MUTED,false),-2,5);
+  notificationToggle=toggle("React to ChatGPT notifications","chat_notifications",false);add(integration,notificationToggle,48,4);
+  notificationStatus=text("",13,MUTED,false);add(integration,notificationStatus,-2,3);
+  Button access=button("Notification access settings",false);add(integration,access,48,8);access.setOnClickListener(v->notificationAccess());
+  notificationToggle.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("chat_notifications",on).apply();if(on&&!ChatNotificationListener.allowed(this))notificationAccess();refresh();});
+  add(root,integration,-2,18);
+  LinearLayout updates=card();add(updates,text("App updates",18,FG,true),-2,0);
+  try{add(updates,text("Installed: v"+getPackageManager().getPackageInfo(getPackageName(),0).versionName,13,MUTED,false),-2,5);}catch(Exception ignored){}
+  updateButton=button("Check GitHub for updates",true);add(updates,updateButton,48,10);updateButton.setOnClickListener(v->checkUpdate());add(root,updates,-2,18);
   add(root,text("PRIVATE BY DESIGN",12,ACCENT,true),-2,18);
-  add(root,text("No internet or screen access. Only the small floating pet receives touch input. Android controls whether overlays are visible on sensitive screens. This prototype does not read Codex or ChatGPT conversations.",13,MUTED,false),-2,6);refresh();
+  add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used only for GitHub updates. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
  }
+ private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. Rook immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
+ private void checkUpdate(){if(updating)return;updating=true;updateButton.setEnabled(false);updateButton.setText("Checking GitHub...");
+  io.submit(()->{try{GitUpdater.Release r=GitUpdater.check(this);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();release=r;
+   if(r==null)new AlertDialog.Builder(this).setTitle("You're up to date").setPositiveButton("Done",null).show();
+   else new AlertDialog.Builder(this).setTitle("Rook Companion v"+r.version).setMessage("A newer signed APK is available on GitHub. Download and verify before installing?").setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->downloadUpdate(r)).show();});}
+   catch(Exception e){updateError(e);}});
+ }
+ private void downloadUpdate(GitUpdater.Release r){if(updating)return;if(!getPackageManager().canRequestPackageInstalls()){
+  new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Rook Companion. Enable it and check again.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;}
+  updating=true;updateButton.setEnabled(false);updateButton.setText("Downloading and verifying...");
+  io.submit(()->{try{GitUpdater.download(this,r);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateProvider.APK,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){updateError(e);}});}catch(Exception e){updateError(e);}});
+ }
+ private void finishUpdate(){updating=false;updateButton.setEnabled(true);updateButton.setText("Check GitHub for updates");}
+ private void updateError(Exception e){runOnUiThread(()->{if(isDestroyed())return;finishUpdate();new AlertDialog.Builder(this).setTitle("Update not installed").setMessage(e.getMessage()==null?"Try again later.":e.getMessage()).setPositiveButton("Done",null).show();});}
  private Switch toggle(String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(FG);s.setTextSize(15);s.setPadding(0,0,dp(5),0);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());return s;}
  private void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/webp"});startActivityForResult(i,4);}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
@@ -74,6 +98,7 @@ public final class MainActivity extends Activity {
   boolean has=SpriteAtlas.get(this)!=null,allowed=Settings.canDrawOverlays(this),running=PetOverlayService.running;
   status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Rook is floating":allowed?"Ready to show":"Overlay permission needed");
   show.setText(!has?"Choose pet":!allowed?"Allow overlay":"Show pet");show.setEnabled(!importing&&!running);hide.setEnabled(running);importButton.setEnabled(!importing);
+  if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");
   show.setAlpha(show.isEnabled()?1f:.5f);hide.setAlpha(hide.isEnabled()?1f:.5f);
  }
  @Override protected void onResume(){super.onResume();resumed=true;refresh();h.post(tick);}

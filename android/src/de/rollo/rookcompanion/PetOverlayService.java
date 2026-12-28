@@ -11,6 +11,8 @@ import java.util.Random;
 public final class PetOverlayService extends Service {
  static final String SHOW="show",HIDE="hide",PREFS="pet_settings";
  static volatile boolean running;
+ private static PetOverlayService instance;
+ static void notificationReaction(){PetOverlayService s=instance;if(s!=null)s.h.post(()->{if(s.attached&&s.screen&&!s.touching&&s.prefs.getBoolean("chat_notifications",false)){s.endWalk();s.pet.play(PetModel.State.WAVE,3);s.scheduleRoam();}});}
  private static final String CHANNEL="rook_overlay";private static final int NOTICE=12;
  private WindowManager windows;private WindowManager.LayoutParams layout;private PetView pet;
  private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false;
@@ -59,7 +61,7 @@ public final class PetOverlayService extends Service {
    layout=new WindowManager.LayoutParams(dp(80),dp(87),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
    layout.gravity=Gravity.TOP|Gravity.LEFT;layout.setTitle("Rook floating companion");
-   fit(false);pet.setOnTouchListener((v,e)->touch(e));windows.addView(pet,layout);attached=true;running=true;
+   fit(false);pet.setOnTouchListener((v,e)->touch(e));windows.addView(pet,layout);attached=true;running=true;instance=this;
    pet.setRenderEnabled(screen);applySettings();pet.play(PetModel.State.WAVE,1);
   }catch(Exception e){stopSelf();}
   return START_NOT_STICKY;
@@ -96,7 +98,7 @@ public final class PetOverlayService extends Service {
  private void scheduleRoam(){h.removeCallbacks(roam);if(attached&&screen&&prefs.getBoolean("roam",false)&&prefs.getBoolean("animate",true))h.postDelayed(roam,12000);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(attached){endWalk();fit(true);}}
  @Override public void onDestroy(){
-  running=false;h.removeCallbacksAndMessages(null);if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
+  running=false;if(instance==this)instance=null;h.removeCallbacksAndMessages(null);if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
   if(prefs!=null)prefs.unregisterOnSharedPreferenceChangeListener(settings);try{unregisterReceiver(display);}catch(Exception ignored){}stopForeground(true);super.onDestroy();
  }
 }
