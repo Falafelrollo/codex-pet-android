@@ -1,0 +1,24 @@
+name: Publish Rook Companion v0.2
+on:
+  push:
+    branches: [release/v0.2]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/e78b3e9d9db1ddd6e5d6e96d06ebdef70c61d17e" --jq .content | base64 -d > Rook-Companion.apk
+          printf '%s  %s\n' '1eec078cf9f6b4a16d9cda700c811bc73f8d5a0c8966065d7b3b72f127e54817' 'Rook-Companion.apk' | sha256sum -c -
+          cat > update.json <<'EOF'
+          {"versionCode":2,"versionName":"0.2","size":37329,"sha256":"1eec078cf9f6b4a16d9cda700c811bc73f8d5a0c8966065d7b3b72f127e54817"}
+          EOF
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.2 Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "6edf7d29a2fa05bc4747be69b223943582b2eb63" --title "Rook Companion v0.2" --notes "Optional local ChatGPT notification reactions; verifies GitHub updates before opening Android installer. No bundled sprite artwork." --latest
