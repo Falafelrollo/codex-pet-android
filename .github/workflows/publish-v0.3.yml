@@ -1,0 +1,24 @@
+name: Publish Rook Companion v0.3
+on:
+  push:
+    branches: [release/v0.3]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/195099395ff998089a6ba73d537a1a03515cfe01" --jq .content | base64 -d > Rook-Companion.apk
+          printf '%s  %s\n' '6c5a40f2f2cbf78ddfc3b064ab2951c9aa3f53f23ea2183e3a50d9827e210d1b' 'Rook-Companion.apk' | sha256sum -c -
+          cat > update.json <<'EOF'
+          {"versionCode":3,"versionName":"0.3","size":41425,"sha256":"6c5a40f2f2cbf78ddfc3b064ab2951c9aa3f53f23ea2183e3a50d9827e210d1b"}
+          EOF
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.3 Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "896393817f9cde23a478cb082a01b8160a5cafeb" --title "Rook Companion v0.3" --notes "Optional private PC Codex status via reviewed hooks and Tailscale, local phone notifications, verified GitHub updates. No bundled sprite artwork." --latest
