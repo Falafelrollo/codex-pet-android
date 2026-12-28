@@ -1,0 +1,25 @@
+name: Publish Codex Pet Companion v0.4
+on:
+  push:
+    branches: [release/v0.4]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/217927501fe8f315dc191a2d2c23baf366b030e7" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' '7351667c75964b4a9cb6f1df9f4cdba82d1bc7d0d1abeb91e5ead319a9f2189e' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":4,"versionName":"0.4","size":41508,"sha256":"7351667c75964b4a9cb6f1df9f4cdba82d1bc7d0d1abeb91e5ead319a9f2189e"}
+          EOF
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.4 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "23d3231c819c40f578af97da5104a600e52e1a06" --title "Codex Pet Companion v0.4" --notes "New name, original adaptive robot icon, optional home-screen shortcut using your imported pet. Same package, signing key, settings and PC pairing. The Rook-named APK is an identical compatibility alias for earlier in-app updaters. No bundled sprite artwork." --latest
