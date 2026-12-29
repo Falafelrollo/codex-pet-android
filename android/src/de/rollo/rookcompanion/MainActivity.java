@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
  private final int BG=0xff0e1424,PANEL=0xff1a2540,ACCENT=0xff8daaff,FG=0xffe6edff,MUTED=0xffa6b5d3;
  private SharedPreferences prefs;private LinearLayout root;private TextView status,sizeText;private Button show,hide,importButton;private PetView preview;
- private boolean importing,resumed,updating;private TextView notificationStatus,pcStatus;private Button updateButton;private Switch notificationToggle;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private boolean importing,resumed,updating;private TextView notificationStatus,pcStatus;private Button updateButton;private Switch notificationToggle,holdAction,switchBack;private TextView switchStatus;private Button usageAccess;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final Runnable tick=new Runnable(){public void run(){if(resumed){refresh();h.postDelayed(this,700);}}};
  private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
  private GradientDrawable box(int color,int r){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(r));return b;}
@@ -38,8 +38,17 @@ public final class MainActivity extends Activity {
   sizeText.setText("Pet size: "+PetModel.size(prefs.getInt("size",80))+" dp");
   Switch animate=toggle("Animate pet","animate",true);animate.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("animate",on).apply();preview.setAnimate(on);});add(options,animate,48,3);
   Switch roam=toggle("Gentle roaming","roam",false);add(options,roam,48,3);
-  Switch holdAction=toggle("Hold pet to open ChatGPT","hold_opens_chatgpt",true);add(options,holdAction,48,3);
+  holdAction=toggle("Hold pet to open ChatGPT","hold_opens_chatgpt",true);add(options,holdAction,48,3);
   add(options,text("Turn off to make a long press hide the pet instead.",12,MUTED,false),-2,4);
+  switchBack=toggle("Switch back to previous app",AppSwitch.ENABLED,false);add(options,switchBack,48,3);
+  add(options,text("When ChatGPT is already foreground, hold the pet again to return to the last app. Requires optional Usage Access. The app checks recent foreground package names only on a hold; no history is stored or sent.",12,MUTED,false),-2,4);
+  switchStatus=text("",12,MUTED,false);add(options,switchStatus,-2,4);
+  usageAccess=button("Allow Usage Access",false);add(options,usageAccess,48,5);
+  usageAccess.setOnClickListener(v->{
+   new AlertDialog.Builder(this).setTitle("Optional Usage Access").setMessage("Android grants access to app usage history. Codex Pet Companion only queries recent foreground package changes after a long hold to identify ChatGPT and the last launchable app. It does not read app contents, save history or transmit it. You can revoke this permission at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->{
+    try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}catch(RuntimeException e){Toast.makeText(this,"Open Usage Access in Android settings.",Toast.LENGTH_LONG).show();}
+   }).show();
+  });
   Button pin=button("Use my pet as home-screen icon",false);add(options,pin,48,10);
   pin.setOnClickListener(v->{if(SpriteAtlas.get(this)==null){choose();return;}
    try{if(PetShortcut.pin(this))Toast.makeText(this,"Confirm the home-screen shortcut if prompted.",Toast.LENGTH_LONG).show();
@@ -132,6 +141,11 @@ public final class MainActivity extends Activity {
   boolean has=SpriteAtlas.get(this)!=null,allowed=Settings.canDrawOverlays(this),running=PetOverlayService.running;
   status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Pet is floating":allowed?"Ready to show":"Overlay permission needed");
   show.setText(!has?"Choose pet":!allowed?"Allow overlay":"Show pet");show.setEnabled(!importing&&!running);hide.setEnabled(running);importButton.setEnabled(!importing);
+  if(switchBack!=null){
+   boolean holdOn=prefs.getBoolean("hold_opens_chatgpt",true),switchOn=prefs.getBoolean(AppSwitch.ENABLED,false),granted=AppSwitch.allowed(this);
+   switchBack.setEnabled(holdOn);usageAccess.setVisibility(holdOn&&switchOn&&!granted?View.VISIBLE:View.GONE);
+   switchStatus.setText(!holdOn?"Long hold hides the pet":!switchOn?"App switching off":granted?"App switching ready":"Usage Access needed; long hold still opens ChatGPT");
+  }
   if(pcStatus!=null)pcStatus.setText(!prefs.getBoolean("pc_status",false)?"PC status off":!PetOverlayService.running?"Show the pet to connect":PetOverlayService.pcConnection);
   if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");
   show.setAlpha(show.isEnabled()?1f:.5f);hide.setAlpha(hide.isEnabled()?1f:.5f);

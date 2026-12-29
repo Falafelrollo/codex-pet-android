@@ -21,7 +21,7 @@ public final class PetOverlayService extends Service {
  private static final String CHANNEL="rook_overlay";private static final int NOTICE=12;
  private WindowManager windows;private WindowManager.LayoutParams layout,bubbleLayout;private PetView pet;private TextView bubble;private boolean attentionDismissed,pcConnected;private int displayWidth,displayHeight;
  private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false,holdFired;
- private final ExecutorService pcIo=Executors.newSingleThreadExecutor();
+ private final ExecutorService pcIo=Executors.newSingleThreadExecutor(),switchIo=Executors.newSingleThreadExecutor();private int switchEpoch;private boolean switchBusy;
  private PetModel.State pcState=PetModel.State.IDLE;private boolean pcBusy;private int pcEpoch,pcFailures;
  static volatile String pcConnection="Not connected";
  private final Runnable pcPoll=new Runnable(){public void run(){
@@ -51,7 +51,7 @@ public final class PetOverlayService extends Service {
  private final Runnable hold=()->{
   if(!GesturePolicy.hold(touching,dragging,holdFired)||!attached||!screen)return;
   holdFired=true;saveLocation();touching=false;dragging=false;pet.setBase(demo());
-  if(prefs.getBoolean("hold_opens_chatgpt",true)){openChatGPT();scheduleRoam();}
+  if(prefs.getBoolean("hold_opens_chatgpt",true)){holdChatGPT();scheduleRoam();}
   else stopSelf();
  };
  private final Runnable roam=new Runnable(){public void run(){
@@ -71,7 +71,7 @@ public final class PetOverlayService extends Service {
  private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){endWalk();applySettings();}}});
  private final BroadcastReceiver display=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   screen=Intent.ACTION_SCREEN_ON.equals(i.getAction());if(pet!=null)pet.setRenderEnabled(screen);
-  if(!screen){h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
+  if(!screen){switchEpoch++;switchBusy=false;h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
@@ -149,6 +149,29 @@ public final class PetOverlayService extends Service {
   try{bubbleLayout.width=Math.min(dp(180),displayWidth);bubbleLayout.x=AttentionPolicy.x(layout.x,layout.width,bubbleLayout.width,displayWidth);bubbleLayout.y=AttentionPolicy.y(layout.y,layout.height,bubbleLayout.height,displayHeight,dp(6));windows.updateViewLayout(bubble,bubbleLayout);}catch(Exception e){removeAttention();}
  }
  private void removeAttention(){if(bubble!=null){try{windows.removeViewImmediate(bubble);}catch(Exception ignored){}bubble=null;}bubbleLayout=null;}
+ private void holdChatGPT(){
+  if(!prefs.getBoolean(AppSwitch.ENABLED,false)||!AppSwitch.allowed(this)){openChatGPT();return;}
+  if(switchBusy)return;
+  switchBusy=true;final int request=++switchEpoch;
+  switchIo.submit(()->{
+   AppSwitchPolicy choice=AppSwitch.recent(this);
+   h.post(()->{
+    if(request!=switchEpoch)return;
+    switchBusy=false;
+    if(!attached||!screen||!prefs.getBoolean("hold_opens_chatgpt",true))return;
+    if(!prefs.getBoolean(AppSwitch.ENABLED,false)||!AppSwitch.allowed(this)){openChatGPT();return;}
+    if(!choice.returning()){openChatGPT();return;}
+    String previous=choice.target();
+    if(previous.isEmpty()){Toast.makeText(this,"No previous app available.",Toast.LENGTH_SHORT).show();return;}
+    try{
+     Intent launch=getPackageManager().getLaunchIntentForPackage(previous);
+     if(launch==null){Toast.makeText(this,"Previous app is no longer available.",Toast.LENGTH_SHORT).show();return;}
+     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+     startActivity(launch);
+    }catch(RuntimeException e){Toast.makeText(this,"Could not return to the previous app.",Toast.LENGTH_SHORT).show();}
+   });
+  });
+ }
  private void openChatGPT(){
   try{
    Intent intent=getPackageManager().getLaunchIntentForPackage(NotificationPolicy.CHATGPT);
@@ -163,7 +186,7 @@ public final class PetOverlayService extends Service {
  private void scheduleRoam(){h.removeCallbacks(roam);if(attached&&screen&&prefs.getBoolean("roam",false)&&prefs.getBoolean("animate",true))h.postDelayed(roam,12000);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(attached){endWalk();fit(true);}}
  @Override public void onDestroy(){
-  running=false;if(instance==this)instance=null;pcIo.shutdownNow();pcConnection="Pet not running";h.removeCallbacksAndMessages(null);removeAttention();if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
+  running=false;if(instance==this)instance=null;pcIo.shutdownNow();switchIo.shutdownNow();switchEpoch++;pcConnection="Pet not running";h.removeCallbacksAndMessages(null);removeAttention();if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
   if(prefs!=null)prefs.unregisterOnSharedPreferenceChangeListener(settings);try{unregisterReceiver(display);}catch(Exception ignored){}stopForeground(true);super.onDestroy();
  }
 }

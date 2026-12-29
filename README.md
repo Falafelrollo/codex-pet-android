@@ -23,7 +23,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | --- | --- |
 | Tap the pet | Wave or jump |
 | Drag | Move it anywhere on the screen |
-| Long press | Open ChatGPT without hiding the overlay; turn off **Hold pet to open ChatGPT** in Appearance to hide instead |
+| Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
 | Appearance | Adjust size, animation and gentle roaming |
 | Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
 | Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) and pin it as a shortcut |
@@ -102,11 +102,18 @@ The app supports transparent sprite atlases with 192 × 208 pixel cells in an ei
 
 The project does not package or redistribute OpenAI's built-in sprite artwork. Supply your own atlas or another compatible atlas you are authorized to use. PNG or WebP, transparent background, maximum 20 MB; the required animation frames must be present. The artwork is imported into private app storage; updates do not need to download it again. A separate custom shortcut image can be imported under Appearance and is never added to the release APK.
 
+## Switch between ChatGPT and the previous app
+
+Under **Appearance**, keep **Hold pet to open ChatGPT** enabled and turn on **Switch back to previous app**. Choose **Allow Usage Access**, grant access for Codex Pet Companion in Android Settings, and return. While using another app, hold the pet to open ChatGPT; hold again in ChatGPT to return to the most recently foregrounded launchable app. Android may reopen an app at its launcher screen if it no longer has a retained task. The attention bubble always opens ChatGPT, never switches away.
+
+This feature is optional and uses no accessibility service. Without Usage Access, holding the pet continues to open ChatGPT as before.
+
 ## Privacy and permissions
 
 - Display over other apps: necessary for the floating character.
 - Foreground service and notification: keep the overlay running and provide a Hide control.
 - Optional local file selection: import your chosen sprite, shortcut image or PC pairing file without broad storage permission.
+- Optional Usage Access: recent foreground package names are checked locally only when a long hold requests app switching; no history is retained or transmitted. Android grants broader usage access, so enable only if you want this feature.
 - Optional notification access: reacts to ChatGPT notification metadata only; no notification content is stored or transmitted.
 - Internet: GitHub updates and the optional authenticated, private PC status connection.
 - Install unknown apps: needed only for installing an update with Android's installer.
