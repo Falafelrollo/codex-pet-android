@@ -1,6 +1,6 @@
 # Codex Pet Companion
 
-**A little animated desktop companion, now on Android.**
+**A lightweight floating pet for Android, with optional live PC Codex status.**
 
 Your pet floats over your other apps, reacts to ChatGPT notifications and can follow the activity of Codex running on your own PC. You can drag it around, customize the size and keep it nearby while reading, browsing or working.
 
@@ -10,12 +10,12 @@ Your pet floats over your other apps, reacts to ChatGPT notifications and can fo
 
 [**Download Codex Pet Companion for Android**](https://github.com/Falafelrollo/codex-pet-android/releases/latest/download/Codex-Pet-Companion.apk) · [Releases and changelog](https://github.com/Falafelrollo/codex-pet-android/releases)
 
-Requires Android 8 (API 26) or newer. No PC connection is required to use the floating pet.
+Requires Android 8 (API 26) or newer. No PC connection or API key is required to use the floating pet. You do need a compatible sprite sheet: the download does not contain pet artwork.
 
 1. Download and install the APK. Android may ask you to allow installation from the browser or file manager you used.
 2. Open **Codex Pet Companion** and choose **Import pet sprite sheet**. Select a compatible transparent PNG or WebP that you have permission to use.
 3. Tap **Show pet over apps** and grant the Android display-over-other-apps permission when requested.
-4. Return to the app and tap **Show pet over apps** again.
+4. Return to the app and tap **Show pet over apps** again. Allow the foreground notification if Android asks, so you can easily hide the pet.
 
 ### Meet your companion
 
@@ -23,14 +23,16 @@ Requires Android 8 (API 26) or newer. No PC connection is required to use the fl
 | --- | --- |
 | Tap the pet | Wave or jump |
 | Drag | Move it anywhere on the screen |
-| Long press | Open ChatGPT by default; switch to Hide pet in Appearance |
+| Long press | Open ChatGPT without hiding the overlay; turn off **Hold pet to open ChatGPT** in Appearance to hide instead |
 | Appearance | Adjust size, animation and gentle roaming |
 | Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
-| Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) for the shortcut |
+| Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) and pin it as a shortcut |
+| Use imported home-screen icon | Reapply a previously imported picture |
+| Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
 | Animation preview | Try the available animation states manually |
 | Persistent notification | Open settings or hide the pet |
 
-The default launcher icon is an original blue robot. The optional home-screen shortcut uses the sprite you imported locally or a separate image you choose; the app drawer keeps the default icon.
+The default launcher icon is an original blue robot. The optional **My pet** home-screen shortcut uses your imported sprite or a separate image. It is an additional shortcut, not a replacement for the installed APK icon: Android launchers may display a small app badge. The app drawer keeps the default icon. To remove an unwanted shortcut, remove it from the home screen rather than uninstalling the app.
 
 Android can hide overlays on sensitive screens. The app respects that behavior.
 
@@ -51,6 +53,8 @@ Both integrations are optional and can be used together. The companion still wor
 2. Turn on **React to ChatGPT notifications**.
 3. Open Android's **Notification access** settings and allow Codex Pet Companion.
 4. Show the pet and keep ChatGPT notifications enabled. New qualifying ChatGPT notifications trigger a wave.
+
+On some sideloaded Android installations, notification access is restricted. If Android blocks the setting, consult the [Android help guide to restricted settings](https://support.google.com/android/answer/12623953). Only enable notification access for an app you trust; it is optional.
 
 Android gives a notification listener broad access at the system level. The app immediately ignores packages other than the official ChatGPT app and never reads notification text. Reactions happen locally. It cannot detect live reasoning or working status from the phone alone, or react to events for which no notification was posted.
 
@@ -74,13 +78,15 @@ flowchart LR
 
 When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
 
-The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online.
+The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
+
+**Forget PC connection** removes the saved pairing from the phone; disabling **Follow PC Codex status** stops polling without forgetting it.
 
 ## Updating
 
 Open Codex Pet Companion and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, the app verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
 
-Existing installs from the earlier Rook Companion releases can update in place. Your imported sprite and settings are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
+Existing installs from the earlier Rook Companion releases can update in place. Both APK names in older releases are kept compatible; the `Rook-Companion.apk` asset is an identical compatibility alias. Download `Codex-Pet-Companion.apk` for a new installation. Your imported sprite, custom shortcut image, settings and pairing are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
 
 ## Sprite sheets
 
@@ -91,12 +97,13 @@ The app supports transparent sprite atlases with 192 × 208 pixel cells in an ei
 | v1 | 1536 × 1872 px |
 | v2 | 1536 × 2288 px |
 
-The project does not package or redistribute OpenAI's built-in sprite artwork. Supply your own atlas or another atlas you are authorized to use. The artwork is imported into private app storage; updates do not need to download it again.
+The project does not package or redistribute OpenAI's built-in sprite artwork. Supply your own atlas or another compatible atlas you are authorized to use. PNG or WebP, transparent background, maximum 20 MB; the required animation frames must be present. The artwork is imported into private app storage; updates do not need to download it again. A separate custom shortcut image can be imported under Appearance and is never added to the release APK.
 
 ## Privacy and permissions
 
 - Display over other apps: necessary for the floating character.
 - Foreground service and notification: keep the overlay running and provide a Hide control.
+- Optional local file selection: import your chosen sprite, shortcut image or PC pairing file without broad storage permission.
 - Optional notification access: reacts to ChatGPT notification metadata only; no notification content is stored or transmitted.
 - Internet: GitHub updates and the optional authenticated, private PC status connection.
 - Install unknown apps: needed only for installing an update with Android's installer.
@@ -110,7 +117,10 @@ No accessibility automation, screen capture, broad storage, microphone or contac
 | Pet is not visible | Import a valid sprite and allow display over other apps. Then tap Show pet. |
 | No notification reaction | Check that ChatGPT notification permission and the companion's notification access are enabled. A foreground chat may not emit a notification. |
 | PC unavailable | Check that the PC is awake, the status bridge is running and both devices are connected to Tailscale. |
-| PC status does not change | Check the seven companion hooks in Codex Settings and ensure the paired PC is running a Codex task that emits those hooks. |
+| PC status does not change | Check that the seven companion hooks are trusted in Codex Settings and the paired PC is running a native Codex task that emits those hooks. A ChatGPT chat alone will not change native PC status. |
+| Attention bubble is missing | Enable Attention bubble under PC Codex status and check the connection. A current Waiting event is required. |
+| Home-screen icon is duplicated or badged | The custom icon is an Android pinned shortcut. The original app icon remains; remove the shortcut if you prefer the default. |
+| No ChatGPT launch on long press | Check that the official ChatGPT Android app is installed and Hold pet to open ChatGPT is enabled under Appearance. |
 | Hook timeout warning | Codex may cap SessionEnd and Interrupt hooks at three seconds. The short companion hooks can use that limit. |
 | APK download hangs | Open the release page in another browser. For future releases use the in-app updater. |
 
@@ -119,10 +129,10 @@ No accessibility automation, screen capture, broad storage, microphone or contac
 Install Python, Android SDK platform 35, Android build-tools and JDK 17+ on Windows. From the repository root:
 
 ```powershell
-python build.py --sdk <Android SDK directory> --jdk <JDK home>
+python build.py --sdk "C:/path/to/Android/Sdk" --jdk "C:/path/to/jdk"
 ```
 
-A portable toolchain with the same layout as the OpenReader Remote toolchain can be used with `python build.py --toolchain <path>`. The build runs the Java tests, compiles the APK and signs with a separate local development key. Output is in `build/`.
+A portable toolchain with the same layout as the OpenReader Remote toolchain can be used with `python build.py --toolchain <path>`. The build runs the Java tests, compiles the APK and signs with a separate local development key. Output is `build/Codex-Pet-Companion.apk`, the legacy-name compatibility copy and `build/update.json`. Edit the example paths to match your own SDK and JDK. The bridge's standalone tests can be run with `python pc/test_status_bridge.py` in a regular Python installation.
 
 Local development builds signed with a different key cannot update the published release in place. Signing keys, pairing tokens, private state and sprite art must never be committed.
 
