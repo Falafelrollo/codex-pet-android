@@ -76,7 +76,11 @@ namespace RookTray {
    Uri u;if(!Uri.TryCreate(address,UriKind.Absolute,out u)||u.Scheme!="https"||!u.IsDefaultPort||u.UserInfo.Length!=0)return false;
    return u.Host=="github.com"||u.Host=="release-assets.githubusercontent.com"||u.Host=="objects.githubusercontent.com";
   }
+  // Framework 4.x compiled executables can default to old TLS even on Windows 10.
+  // Limit this process's public channel fetches to TLS 1.2; no OS settings change.
+  public static void UseModernTls(){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}
   public static byte[] Download(string address,int limit){
+   UseModernTls();
    for(int i=0;i<6;i++){
     if(!AllowedUrl(address))throw new IOException("Untrusted PC update redirect.");
     var request=(HttpWebRequest)WebRequest.Create(address);request.AllowAutoRedirect=false;

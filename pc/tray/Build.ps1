@@ -30,5 +30,5 @@ $exe=Join-Path $out 'Rook-Companion-Tray.exe'
 if($LASTEXITCODE -ne 0){throw 'Tray build failed'}
 $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 $size=(Get-Item -LiteralPath $exe).Length
-@{version='0.2';file='Rook-Companion-Tray.exe';size=$size;sha256=$hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $out 'tray-checksum.json') -Encoding ASCII
+@{version='0.2.1';file='Rook-Companion-Tray.exe';size=$size;sha256=$hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $out 'tray-checksum.json') -Encoding ASCII
 Write-Output ("TRAY_READY {0} {1} SHA256 {2}" -f $exe,$size,$hash)

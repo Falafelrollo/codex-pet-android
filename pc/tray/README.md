@@ -4,7 +4,7 @@ The optional tray manager is a standalone .NET Framework 4.x WinForms executable
 
 ## Getting started
 
-1. Download the manager executable and checksum from this repository's release page. Verify the SHA-256 before running; the executable is not Authenticode-signed. Do not disable Windows security checks.
+1. Download [Rook Companion Tray v0.2.1](https://github.com/Falafelrollo/codex-pet-android/releases/download/tray-v0.2.1/Rook-Companion-Tray.exe) and its [checksum](https://github.com/Falafelrollo/codex-pet-android/releases/download/tray-v0.2.1/tray-checksum.json). Verify the SHA-256 before running; the executable is not Authenticode-signed. Do not disable Windows security checks.
 2. Keep the executable in a stable private folder (especially if you enable tray startup), then open it as your normal logged-in user. No administrator access is needed.
 3. On a PC with existing Rook Companion tasks, the manager recognizes their exact script/action, user and logon trigger, and loads their settings. It refuses to modify a same-named task with unrecognized configuration or an unknown script. If you have been running either helper manually, stop that console before switching to managed startup; the manager never terminates arbitrary processes.
 4. For a fresh setup, install Python 3.8+ yourself, select its local python.exe or pythonw.exe, and choose **Install / update bundled scripts**. The manager embeds the three known PC scripts and does not download executable code.

@@ -69,6 +69,10 @@ namespace RookTray {
   public static int Main(string[] args){
    try{
     if(args.Length==3&&args[0]=="--verify-release"){VerifyRelease(args[1],args[2]);return 0;}
+    if(args.Length==1&&args[0]=="--live-channel"){
+     var manifest=Channel.Check();Channel.Fetch(manifest);
+     Console.WriteLine("Live TLS channel and signed bundle verified v"+manifest.Version);return 0;
+    }
     if(Array.IndexOf(args,"--live-readonly")>=0){
      var snap=new Manager(Policy.Root,new Scheduler(Policy.Root)).Read();
      Console.WriteLine("Bridge: "+snap.Bridge.Label+"; Watcher: "+snap.Watcher.Label+"; "+snap.Health+"; Scripts: "+snap.Files);
@@ -77,6 +81,8 @@ namespace RookTray {
     string root=MakeRoot();
     try{
      Assert(Policy.DotName("Rook"),"Dot name rejected");
+     Channel.UseModernTls();
+     Assert(System.Net.ServicePointManager.SecurityProtocol==System.Net.SecurityProtocolType.Tls12,"Modern TLS not selected");
      Assert(Channel.AllowedUrl(Channel.ManifestUrl)&&Channel.AllowedUrl(Channel.BundleUrl(14)),"Known channel host rejected");
      Assert(!Channel.AllowedUrl("http://github.com/x")&&!Channel.AllowedUrl("https://github.com.evil.example/x")&&!Channel.AllowedUrl("https://user@github.com/x"),"Unsafe channel redirect accepted");
      Fails(()=>Channel.Parse(Encoding.UTF8.GetBytes("{}")),"Unsigned manifest accepted");
