@@ -1,6 +1,6 @@
 import json,tempfile,unittest,threading,http.client
 from pathlib import Path
-from status_bridge import record,status,token,PingQueue,make_server
+from status_bridge import record,status,token,PingQueue,make_server,dot_refresh
 class StatusTest(unittest.TestCase):
  def test_events(self):
   with tempfile.TemporaryDirectory() as d:
@@ -34,6 +34,23 @@ class StatusTest(unittest.TestCase):
    record({"session_id":"native","hook_event_name":"SessionEnd"},root,102)
    p.write_text(json.dumps({"activity":"PRIVATE","time":103}))
    self.assertEqual(status(root,104),{"v":1,"state":"idle"})
+ def test_dot_refresh(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); folder=root/"dot-events";folder.mkdir(); p=folder/("a"*64+".json")
+   p.write_text(json.dumps({"activity":"Using browser","time":100}))
+   dot_refresh("idle",root,101)
+   self.assertEqual(status(root,102),{"v":1,"state":"idle"})
+   record({"session_id":"native","hook_event_name":"PermissionRequest"},root,101)
+   self.assertEqual(status(root,102),{"v":1,"state":"waiting"})
+   record({"session_id":"native","hook_event_name":"SessionEnd"},root,102)
+   dot_refresh("waiting",root,103)
+   self.assertEqual(status(root,104),{"v":1,"state":"waiting"})
+   dot_refresh("working",root,105)
+   self.assertEqual(status(root,106),{"v":1,"state":"working"})
+   p.write_text(json.dumps({"activity":"Using browser","time":121}))
+   self.assertEqual(status(root,121),{"v":1,"state":"working","activity":"Using browser"})
+   with self.assertRaises(ValueError):dot_refresh("made_up",root,123)
+   self.assertEqual(status(root,140),{"v":1,"state":"idle"})
  def test_ping_queue(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d); q=PingQueue(root)

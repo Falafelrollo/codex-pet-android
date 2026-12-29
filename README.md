@@ -22,7 +22,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Control | What it does |
 | --- | --- |
 | Tap the pet | Wave or jump; with PC status enabled, check the PC and show its current status |
-| Double tap (opt-in) | Request one fixed ping to the selected open Dot chat via the paired PC; never send arbitrary text |
+| Double tap (opt-in) | Request one fixed Dot status refresh via the selected open chat and paired PC; never send arbitrary text |
 | Drag | Move it anywhere on the screen |
 | Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
 | Appearance | Adjust size, animation and gentle roaming |

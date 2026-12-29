@@ -10,6 +10,7 @@ MAX_AGE = {"working":7200, "waiting":3600, "ready":60, "interrupted":60, "idle":
 RANK = {"waiting":4, "working":3, "interrupted":2, "ready":1}
 DOT_ACTIVITY = {"Using browser","Using computer","Using tools","Thinking","Searching the web","Working"}
 DOT_LEASE_SECONDS = 10
+DOT_REFRESH_SECONDS = 15
 
 def clean_detail(value):
     # Only the optional visible activity caption, never a path, URL, email or apparent token.
@@ -40,6 +41,21 @@ def record(data, root=ROOT, now=None):
     else:
         atomic(path,{"state":state,"time":time.time() if now is None else now})
 
+def dot_refresh(state,root=ROOT,now=None):
+    """Short-lived explicit Dot status snapshot; local CLI only, never a native hook."""
+    if state not in {"idle","working","waiting"}: raise ValueError("Invalid Dot refresh state")
+    atomic(root/"dot-refresh.json",{"state":state,"time":time.time() if now is None else now})
+
+def read_dot_refresh(root,now):
+    try:
+        p=root/"dot-refresh.json"
+        if p.stat().st_size>256:return None
+        d=json.loads(p.read_text(encoding="utf-8"))
+        state=d["state"];observed=float(d["time"])
+        if state in {"idle","working","waiting"} and 0<=now-observed<=DOT_REFRESH_SECONDS:return state,observed
+    except (OSError,ValueError,TypeError,KeyError):pass
+    return None
+
 def status(root=ROOT, now=None):
     now=time.time() if now is None else now
     best="idle"; best_time=0
@@ -54,6 +70,14 @@ def status(root=ROOT, now=None):
                 best,best_time=state,float(d["time"])
         except (OSError,ValueError,TypeError,KeyError): pass
     activity = None; detail = ""
+    # A deliberate short manual refresh supersedes the inferred Dot watcher only.
+    # Independent native Codex events remain authoritative even when the Dot is idle.
+    refresh=read_dot_refresh(root,now)
+    if refresh is not None:
+        state,observed=refresh
+        if state in RANK and (RANK[state],observed)>(RANK.get(best,0),best_time):
+            best,best_time=state,observed
+        return {"v":1,"state":best}
     # Separate short-lived records from the optional, read-only desktop watcher.
     # Unknown or stale activity is ignored; the native waiting hook retains priority.
     for p in (root/"dot-events").glob("*.json"):
@@ -159,4 +183,6 @@ if __name__=="__main__":
         except Exception: pass  # Status is advisory: never block Codex.
     elif len(sys.argv)==2 and sys.argv[1]=="serve": serve()
     elif sys.argv[1:]==["serve","--enable-ping"]: serve(enable_ping=True)
-    else: raise SystemExit("Use hook or serve [--enable-ping]")
+    elif len(sys.argv)==3 and sys.argv[1]=="dot-refresh":
+        dot_refresh(sys.argv[2]);print("dot-refresh:",sys.argv[2])
+    else: raise SystemExit("Use hook, serve [--enable-ping], or dot-refresh idle|working|waiting")

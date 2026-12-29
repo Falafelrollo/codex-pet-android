@@ -1,5 +1,5 @@
 # Opt-in fixed-ping adapter. No arbitrary text or target is accepted from the network.
-$FixedDotPing='Ping Rook from my pet. Please reply briefly.'
+$FixedDotPing='Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only.'
 function Test-EmptyComposer([string]$Value,[string]$Text,[bool]$SendEnabled){
     if($SendEnabled){return $false}
     $v=$Value.Trim();$t=$Text.Trim()
