@@ -7,7 +7,7 @@ final class PcStatusClient {
  static boolean valid(String url,String token){return PcPairingPolicy.valid(url,token);}
  static final class Result {
   final PetModel.State state;final String caption;
-  Result(PetModel.State state,String activity,String detail){this.state=state;caption=PetModel.statusCaption(state,activity,detail);}
+  Result(PetModel.State state,String activity,String detail){this.state=PetModel.activityState(state,activity);caption=PetModel.statusCaption(state,activity,detail);}
  }
  static String ping(String url,String token)throws Exception{
   if(!valid(url,token))return "needs_pairing";

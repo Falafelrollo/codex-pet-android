@@ -31,7 +31,8 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Use imported home-screen icon | Reapply a previously imported picture |
 | Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
 | Small status caption | Optional compact pill only when there is extra information, such as Using browser or PC offline; hidden for basic animation states |
-| Animation preview | Try the available animation states manually |
+| Animation preview | Try all 15 animation states manually |
+| Sleep after 2 minutes idle | Optional local sleeping animation; wakes on touch, notifications or detected PC activity |
 | Persistent notification | Open settings or hide the pet |
 
 The default launcher icon is an original blue robot. The optional **My pet** home-screen shortcut uses your imported sprite or a separate image. It is an additional shortcut, not a replacement for the installed APK icon: Android launchers may display a small app badge. The app drawer keeps the default icon. To remove an unwanted shortcut, remove it from the home screen rather than uninstalling the app.
@@ -87,6 +88,8 @@ A single tap on the pet while PC status is enabled checks the paired PC immediat
 
 The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. Its status-only mode never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex hooks and an explicit manual Dot refresh are the verified Waiting sources; the automatic desktop activity watcher does not infer approvals.
 
+Android v0.15 adds thinking, researching, terminal/editing, subagents, context compaction and sleeping animations. Older sprite sheets still work: the app animates the imported character itself with original pixel-style props; no artwork is bundled. With PC v15, additional trusted native hooks reliably identify the documented lifecycle events when emitted. Short events can finish between phone polls. Dot watcher activity remains limited to the exact recognized visible activity labels (for instance Thinking or Using browser); never treat it as native hook telemetry.
+
 The bridge sends coarse status and optional short activity descriptions. Detailed captions might reveal private work context, so leave that option off if you want coarse status only. With explicit opt-in, its separate fixed-ping endpoint accepts only an empty request. It cannot read conversations or execute arbitrary remote commands, or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 
 **Forget PC connection** removes the saved pairing from the phone; disabling **Follow PC Codex status** stops polling without forgetting it.
@@ -109,6 +112,9 @@ The app supports transparent sprite atlases with 192 × 208 pixel cells in an ei
 | --- | --- |
 | v1 | 1536 × 1872 px |
 | v2 | 1536 × 2288 px |
+| Extended v3 (optional) | 1536 × 3536 px |
+
+The extended grid preserves all v1/v2 rows, including the two reserved v2 look-direction rows. Rows 12–17 (one-based) are optional custom artwork for Thinking, Researching, Coding, Subagents, Compacting, Sleeping, respectively; each uses six frames, left to right, with transparent unused cells. Importing the larger sheet requires all six additional rows to be populated. With v1 or v2, the six states use the original imported sprite with animated, code-drawn props instead.
 
 The project does not package or redistribute OpenAI's built-in sprite artwork. Supply your own atlas or another compatible atlas you are authorized to use. PNG or WebP, transparent background, maximum 20 MB; the required animation frames must be present. The artwork is imported into private app storage; updates do not need to download it again. A separate custom shortcut image can be imported under Appearance and is never added to the release APK.
 
@@ -137,7 +143,7 @@ No Android accessibility service, screen capture, broad storage, microphone or c
 | Pet is not visible | Import a valid sprite and allow display over other apps. Then tap Show pet. |
 | No notification reaction | Check that ChatGPT notification permission and the companion's notification access are enabled. A foreground chat may not emit a notification. |
 | PC unavailable | Check that the PC is awake, the status bridge is running and both devices are connected to Tailscale. |
-| PC status does not change | Check that the seven companion hooks are trusted in Codex Settings and the paired PC is running a native Codex task that emits those hooks. A ChatGPT chat alone will not change native PC status. |
+| PC status does not change | Check that the companion hooks are trusted in Codex Settings and the paired PC is running a native Codex task that emits those hooks. A ChatGPT chat alone will not change native PC status. |
 | Attention bubble is missing | Enable Attention bubble under PC Codex status and check the connection. A current Waiting event is required. |
 | Home-screen icon is duplicated or badged | The custom icon is an Android pinned shortcut. The original app icon remains; remove the shortcut if you prefer the default. |
 | No ChatGPT launch on long press | Check that the official ChatGPT Android app is installed and Hold pet to open ChatGPT is enabled under Appearance. |

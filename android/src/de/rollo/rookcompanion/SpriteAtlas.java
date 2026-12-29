@@ -17,12 +17,12 @@ final class SpriteAtlas {
  private static Bitmap decode(File file)throws IOException{
   BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),bounds);
   if(!PetModel.dimensions(bounds.outWidth,bounds.outHeight)||!("image/png".equals(bounds.outMimeType)||"image/webp".equals(bounds.outMimeType)))
-   throw new IOException("Choose a transparent PNG or WebP, 1536 x 1872 or 1536 x 2288 pixels.");
+   throw new IOException("Choose a transparent PNG or WebP, 1536 x 1872, 1536 x 2288 or 1536 x 3536 pixels.");
   BitmapFactory.Options actual=new BitmapFactory.Options();actual.inPreferredConfig=Bitmap.Config.ARGB_8888;
   Bitmap b=BitmapFactory.decodeFile(file.getPath(),actual);if(b==null||!b.hasAlpha())throw new IOException("The sprite sheet needs a transparent background.");
   int w=b.getWidth(),h=b.getHeight();
   if((b.getPixel(0,0)>>>24)>16||(b.getPixel(w-1,0)>>>24)>16||(b.getPixel(0,h-1)>>>24)>16||(b.getPixel(w-1,h-1)>>>24)>16)throw new IOException("The sheet's corners must be transparent.");
-  for(PetModel.State state:PetModel.State.values())for(int x=0;x<state.frames;x++){
+  for(PetModel.State state:PetModel.State.values())if(PetModel.hasRow(state,h))for(int x=0;x<state.frames;x++){
    boolean visible=false;for(int y=4;y<PetModel.CELL_H&&!visible;y+=8)for(int col=4;col<PetModel.CELL_W;col+=8)
     if((b.getPixel(x*PetModel.CELL_W+col,state.row*PetModel.CELL_H+y)>>>24)>64){visible=true;break;}
    if(!visible)throw new IOException("Required animation frame is empty: "+state.name()+" "+(x+1));

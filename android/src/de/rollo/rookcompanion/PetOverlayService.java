@@ -17,12 +17,16 @@ public final class PetOverlayService extends Service {
  static final String SHOW="show",HIDE="hide",PREFS="pet_settings";
  static volatile boolean running;
  private static volatile PetOverlayService instance;
- static void notificationReaction(){PetOverlayService s=instance;if(s!=null)s.h.post(()->{if(s.attached&&s.screen&&!s.touching&&s.prefs.getBoolean("chat_notifications",false)){s.endWalk();s.pet.play(PetModel.State.WAVE,3);s.scheduleRoam();}});}
+ static void notificationReaction(){PetOverlayService s=instance;if(s!=null)s.h.post(()->{if(s.attached&&s.screen&&!s.touching&&s.prefs.getBoolean("chat_notifications",false)){s.wakePet();s.endWalk();s.pet.play(PetModel.State.WAVE,3);s.scheduleRoam();}});}
  private static final String CHANNEL="rook_overlay";private static final int NOTICE=12;
  private WindowManager windows;private WindowManager.LayoutParams layout,bubbleLayout;private PetView pet;private TextView bubble;private boolean attentionDismissed,pcConnected;private int displayWidth,displayHeight;
  private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false,holdFired;
  private final ExecutorService pcIo=Executors.newSingleThreadExecutor(),switchIo=Executors.newSingleThreadExecutor(),pingIo=Executors.newSingleThreadExecutor();
  private boolean pingBusy;private long firstTap=-1;
+ private long idleAt=SystemClock.uptimeMillis();
+ private final Runnable sleepCheck=()->{if(attached&&!touching&&!walk&&pet!=null)pet.setBase(demo());};
+ private void wakePet(){idleAt=SystemClock.uptimeMillis();scheduleSleep();if(pet!=null&&!touching&&!walk)pet.setBase(demo());}
+ private void scheduleSleep(){h.removeCallbacks(sleepCheck);if(attached&&screen&&prefs.getBoolean("pet_sleep",true))h.postDelayed(sleepCheck,Math.max(1,PetModel.SLEEP_AFTER_MS-(SystemClock.uptimeMillis()-idleAt)));}
  private final Runnable singleTap=()->{firstTap=-1;checkPcOnTap();};private int switchEpoch;private boolean switchBusy;
  private String pcCaption="";private boolean captionShown;
  private PetModel.State pcState=PetModel.State.IDLE;private boolean pcBusy,pcCheckRequested;private int pcEpoch,pcFailures;
@@ -37,8 +41,8 @@ public final class PetOverlayService extends Service {
     if(epoch==pcEpoch&&screen&&prefs.getBoolean("pc_status",false)){
      pcConnected=result!=null;pcConnection=result==null?"PC unavailable; retrying":"Connected to PC";pcFailures=result==null?Math.min(5,pcFailures+1):0;
      PetModel.State previous=pcState;pcState=result==null?PetModel.State.IDLE:result.state;pcCaption=result==null?"PC offline":result.caption;applyCaption();
-     if(previous!=pcState)attentionDismissed=false;
-     if(pcState==PetModel.State.WAITING&&walk&&!touching)endWalk();
+     if(previous!=pcState){attentionDismissed=false;wakePet();}
+     if(pcState!=PetModel.State.IDLE&&walk&&!touching)endWalk();
      updateAttention();finishPcCheck(PetModel.pcCheckLabel(result==null?null:result.state));
      if(!touching&&!walk){pet.setBase(demo());if(pcState==PetModel.State.WAVE&&previous!=pcState)pet.play(PetModel.State.WAVE,3);}
     }
@@ -79,7 +83,7 @@ public final class PetOverlayService extends Service {
    fit(false);layout.x=PetModel.clamp(center-layout.width/2,maxX);layout.y=PetModel.clamp(top,maxY);move();
   }else if(show==captionShown)pet.setCaption(show?pcCaption:"");
  }
- private void resetPc(){pcCaption="";pcCheckRequested=false;pcEpoch++;pcState=PetModel.State.IDLE;pcConnected=false;attentionDismissed=false;updateAttention();pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(attached)applyCaption();if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
+ private void resetPc(){idleAt=SystemClock.uptimeMillis();scheduleSleep();pcCaption="";pcCheckRequested=false;pcEpoch++;pcState=PetModel.State.IDLE;pcConnected=false;attentionDismissed=false;updateAttention();pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(attached)applyCaption();if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
  private int maxX,maxY,downX,downY;private float rawX,rawY;private long walkAt;private int walkFrom,walkTo;
  private final Handler h=new Handler(Looper.getMainLooper());private final Random random=new Random();
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -91,7 +95,7 @@ public final class PetOverlayService extends Service {
  };
  private final Runnable roam=new Runnable(){public void run(){
   if(!attached||!screen||!prefs.getBoolean("roam",false))return;
-  if(!touching&&prefs.getBoolean("animate",true)&&(!prefs.getBoolean("pc_status",false)||pcState==PetModel.State.IDLE)){
+  if(!touching&&prefs.getBoolean("animate",true)&&demo()==PetModel.State.IDLE){
    walkFrom=layout.x;walkTo=PetModel.clamp(layout.x+(random.nextBoolean()?1:-1)*dp(64+random.nextInt(72)),maxX);
    if(walkTo==walkFrom)walkTo=PetModel.clamp(layout.x+(layout.x<=maxX/2?dp(90):-dp(90)),maxX);
    if(walkTo!=walkFrom){walk=true;walkAt=SystemClock.uptimeMillis();pet.setBase(walkTo>walkFrom?PetModel.State.WALK_RIGHT:PetModel.State.WALK_LEFT);h.post(step);}
@@ -103,10 +107,10 @@ public final class PetOverlayService extends Service {
   float f=Math.min(1,(SystemClock.uptimeMillis()-walkAt)/1200f);layout.x=PetModel.clamp(Math.round(walkFrom+(walkTo-walkFrom)*f),maxX);
   move();if(f<1)h.postDelayed(this,50);else{endWalk();saveLocation();}
  }};
- private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("status_caption".equals(k)){endWalk();applyCaption();}if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){endWalk();applySettings();}}});
+ private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("status_caption".equals(k)){endWalk();applyCaption();}if("pet_sleep".equals(k)){wakePet();endWalk();}if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){wakePet();endWalk();applySettings();}}});
  private final BroadcastReceiver display=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   screen=Intent.ACTION_SCREEN_ON.equals(i.getAction());if(pet!=null)pet.setRenderEnabled(screen);
-  if(!screen){firstTap=-1;h.removeCallbacks(singleTap);pcCheckRequested=false;switchEpoch++;switchBusy=false;h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
+  if(!screen){firstTap=-1;h.removeCallbacks(singleTap);pcCheckRequested=false;switchEpoch++;switchBusy=false;h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(sleepCheck);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{wakePet();scheduleRoam();schedulePc(0);}
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
@@ -145,7 +149,7 @@ public final class PetOverlayService extends Service {
  private boolean touch(MotionEvent e){
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:
-    endWalk();touching=true;dragging=false;holdFired=false;rawX=e.getRawX();rawY=e.getRawY();downX=layout.x;downY=layout.y;h.postDelayed(hold,ViewConfiguration.getLongPressTimeout()+200);return true;
+    wakePet();endWalk();touching=true;dragging=false;holdFired=false;rawX=e.getRawX();rawY=e.getRawY();downX=layout.x;downY=layout.y;h.postDelayed(hold,ViewConfiguration.getLongPressTimeout()+200);return true;
    case MotionEvent.ACTION_MOVE:
     if(!GesturePolicy.move(touching,holdFired))return true;
     float dx=e.getRawX()-rawX,dy=e.getRawY()-rawY;
@@ -161,7 +165,8 @@ public final class PetOverlayService extends Service {
    default:return true;
   }
  }
- private PetModel.State demo(){return prefs.getBoolean("pc_status",false)?(pcState==PetModel.State.WAVE?PetModel.State.IDLE:pcState):PetModel.fromIndex(prefs.getInt("demo",0));}
+ private PetModel.State demo(){PetModel.State state=prefs.getBoolean("pc_status",false)?(pcState==PetModel.State.WAVE?PetModel.State.IDLE:pcState):PetModel.fromIndex(prefs.getInt("demo",0));
+  if(PetModel.shouldSleep(prefs.getBoolean("pet_sleep",true),state==PetModel.State.IDLE,screen,SystemClock.uptimeMillis()-idleAt))return PetModel.State.SLEEPING;return state;}
  private void move(){if(attached)try{windows.updateViewLayout(pet,layout);positionAttention();}catch(Exception e){stopSelf();}}
  private void updateAttention(){
   boolean visible=AttentionPolicy.visible(attached,screen,prefs!=null&&prefs.getBoolean("attention_bubble",true),pcConnected,pcState==PetModel.State.WAITING,attentionDismissed);

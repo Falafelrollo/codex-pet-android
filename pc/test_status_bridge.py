@@ -17,6 +17,34 @@ class StatusTest(unittest.TestCase):
    for f in (root/"events").glob("*.json"):
     self.assertNotIn("PRIVATE",f.read_text());self.assertNotIn("secret",f.name)
    self.assertEqual(token(root),token(root))
+ def test_extended_activity(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d)
+   def post(event,t=100,**fields):
+    record({"session_id":"private-parent","hook_event_name":event,"prompt":"PRIVATE","tool_input":{"password":"PRIVATE"},"agent_transcript_path":"PRIVATE",**fields},root,t)
+   post("PreModelRequest");self.assertEqual(status(root,100)["activity"],"Thinking")
+   post("PostModelRequest",101);self.assertNotIn("activity",status(root,101))
+   post("PreToolUse",102,tool_name="Bash");self.assertEqual(status(root,102)["activity"],"Using terminal")
+   post("PreToolUse",103,tool_name="apply_patch");self.assertEqual(status(root,103)["activity"],"Editing files")
+   post("PreToolUse",104,tool_name="mcp__browser__search");self.assertEqual(status(root,104)["activity"],"Researching")
+   post("PostToolUse",105,tool_name="Bash");self.assertNotIn("activity",status(root,105))
+   post("PreToolUse",106,tool_name="PRIVATE");self.assertNotIn("activity",status(root,106))
+   post("SubagentStart",107,agent_id="private-child");self.assertEqual(status(root,107)["activity"],"Coordinating subagents")
+   post("PreModelRequest",108,agent_id="private-child");self.assertEqual(status(root,108)["activity"],"Coordinating subagents")
+   post("SubagentStart",109,agent_id="other-child")
+   post("SubagentStop",110,agent_id="private-child");self.assertEqual(status(root,110)["activity"],"Coordinating subagents")
+   post("PermissionRequest",111);self.assertEqual(status(root,111),{"v":1,"state":"waiting"})
+   post("SubagentStop",112,agent_id="other-child");self.assertEqual(status(root,112),{"v":1,"state":"waiting"})
+   post("PreCompact",113);self.assertEqual(status(root,113)["activity"],"Compacting context")
+   post("PostCompact",114);self.assertNotIn("activity",status(root,114))
+   post("PreModelRequest",115);dot_refresh("idle",root,115)
+   self.assertEqual(status(root,116)["activity"],"Thinking")
+   post("SubagentStart",117,agent_id="private-child");post("Stop",118)
+   self.assertEqual(status(root,118),{"v":1,"state":"ready"})
+   self.assertFalse(any((root/"subagents").glob("*.json")))
+   for f in root.rglob("*.json"):
+    self.assertNotIn("PRIVATE",f.read_text());self.assertNotIn("private",f.name)
+   post("SessionEnd",119);self.assertEqual(status(root,119),{"v":1,"state":"idle"})
  def test_dot_activity(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d); folder=root/"dot-events";folder.mkdir(); p=folder/("a"*64+".json")

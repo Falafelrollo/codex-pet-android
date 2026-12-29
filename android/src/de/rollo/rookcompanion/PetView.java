@@ -43,12 +43,14 @@ final class PetView extends View {
   super.onDraw(c);if(atlas==null||!enabled)return;
   long now=SystemClock.uptimeMillis();if(temporary!=null&&now>=tempEnd)temporary=null;
   PetModel.State state=temporary==null?base:temporary;long clock=temporary==null?baseAt:tempAt;
-  int i=animate?PetModel.frame(state,now-clock):0;
-  src.set(i*PetModel.CELL_W,state.row*PetModel.CELL_H,(i+1)*PetModel.CELL_W,(state.row+1)*PetModel.CELL_H);
+  boolean extra=!PetModel.hasRow(state,atlas.getHeight());
+  PetModel.State sprite=extra?PetModel.fallback(state):state;
+  int i=animate?PetModel.frame(sprite,now-clock):0;
+  src.set(i*PetModel.CELL_W,sprite.row*PetModel.CELL_H,(i+1)*PetModel.CELL_W,(sprite.row+1)*PetModel.CELL_H);
   float spriteHeight=Math.max(1,getHeight()-(caption.isEmpty()?0:captionHeight(getContext())));
   float scale=Math.min(getWidth()/(float)PetModel.CELL_W,spriteHeight/(float)PetModel.CELL_H);
   float w=scale*PetModel.CELL_W,h=scale*PetModel.CELL_H;dst.set((getWidth()-w)/2,(spriteHeight-h)/2,(getWidth()+w)/2,(spriteHeight+h)/2);
-  paint.setFilterBitmap(false);c.drawBitmap(atlas,src,dst,paint);drawCaption(c,spriteHeight);
+  paint.setFilterBitmap(false);if(extra)PetEffects.draw(c,atlas,src,dst,paint,state,animate?PetModel.frame(state,now-clock):0);else c.drawBitmap(atlas,src,dst,paint);drawCaption(c,spriteHeight);
   if(enabled&&isShown()&&getWindowVisibility()==VISIBLE){
    long delay=PetModel.redrawDelay(state,animate,temporary==null?0:tempEnd-now);
    if(delay>=0)postInvalidateDelayed(delay);

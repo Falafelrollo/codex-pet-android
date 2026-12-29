@@ -5,10 +5,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "RookCompanion" / "status"
 EVENTS = {"UserPromptSubmit":"working", "PreToolUse":"working", "PostToolUse":"working",
-          "PermissionRequest":"waiting", "Stop":"ready", "Interrupt":"interrupted", "SessionEnd":"idle"}
+          "PermissionRequest":"waiting", "Stop":"ready", "Interrupt":"interrupted", "SessionEnd":"idle",
+          "PreModelRequest":"working", "PostModelRequest":"working", "PreCompact":"working", "PostCompact":"working"}
 MAX_AGE = {"working":7200, "waiting":3600, "ready":60, "interrupted":60, "idle":0}
 RANK = {"waiting":4, "working":3, "interrupted":2, "ready":1}
 DOT_ACTIVITY = {"Using browser","Using computer","Using tools","Thinking","Searching the web","Working"}
+NATIVE_ACTIVITY = {"Thinking","Researching","Using terminal","Editing files","Coordinating subagents","Compacting context"}
 DOT_LEASE_SECONDS = 10
 DOT_REFRESH_SECONDS = 15
 
@@ -30,16 +32,60 @@ def atomic(path, value):
     finally:
         if os.path.exists(temp): os.unlink(temp)
 
+def hook_activity(data):
+    event=data.get("hook_event_name")
+    if event=="PreModelRequest": return "Thinking"
+    if event=="PreCompact": return "Compacting context"
+    if event!="PreToolUse": return ""
+    tool=data.get("tool_name")
+    # Only known tool identifiers, never arguments or tool output.
+    if not isinstance(tool,str):return ""
+    if tool in {"Bash","exec_command"}:return "Using terminal"
+    if tool in {"apply_patch","Edit","Write"}:return "Editing files"
+    if tool in {"WebSearch","web_search","mcp__codex_apps__chat_search_web_run"}:return "Researching"
+    if tool.startswith(("mcp__browser__","mcp__chrome__","mcp__edge__","mcp__cua_repl__")):return "Researching"
+    if tool in {"Agent","spawn_agent"}:return "Coordinating subagents"
+    return ""
+
+def active_subagents(root, sid, now):
+    for p in (root/"subagents").glob(sid+"-*.json"):
+        if not re.fullmatch(r"[a-f0-9]{64}-[a-f0-9]{64}\.json",p.name):continue
+        try:
+            if p.stat().st_size>128:continue
+            age=now-float(json.loads(p.read_text(encoding="utf-8"))["time"])
+            if 0<=age<=MAX_AGE["working"]:return True
+        except (OSError,ValueError,TypeError,KeyError):pass
+    return False
+
 def record(data, root=ROOT, now=None):
     if not isinstance(data,dict): return
     session=data.get("session_id")
-    state=EVENTS.get(data.get("hook_event_name"))
-    if not isinstance(session,str) or not session or len(session)>1024 or state is None: return
-    path=root/"events"/(hashlib.sha256(session.encode()).hexdigest()+".json")
-    if state=="idle":
-        path.unlink(missing_ok=True)
-    else:
-        atomic(path,{"state":state,"time":time.time() if now is None else now})
+    event=data.get("hook_event_name")
+    if not isinstance(session,str) or not session or len(session)>1024 or not isinstance(event,str): return
+    now=time.time() if now is None else now
+    sid=hashlib.sha256(session.encode()).hexdigest()
+    path=root/"events"/(sid+".json")
+    agent=data.get("agent_id")
+    marker=(root/"subagents"/(sid+"-"+hashlib.sha256(agent.encode()).hexdigest()+".json")) if isinstance(agent,str) and 0<len(agent)<=1024 else None
+    if event in {"SubagentStart","SubagentStop"}:
+        if marker is None:return
+        if event=="SubagentStop":marker.unlink(missing_ok=True);return
+        atomic(marker,{"time":now})
+        # The parent is already active. Never overwrite its waiting/terminal state.
+        if not path.exists():atomic(path,{"state":"working","time":now})
+        return
+    state=EVENTS.get(event)
+    if state is None:return
+    # Model requests from a registered child must not change the parent's phase.
+    if event in {"PreModelRequest","PostModelRequest"} and marker is not None and marker.exists():return
+    if event in {"Stop","Interrupt","SessionEnd"}:
+        for p in (root/"subagents").glob(sid+"-*.json"):
+            if re.fullmatch(r"[a-f0-9]{64}-[a-f0-9]{64}\.json",p.name):p.unlink(missing_ok=True)
+    if state=="idle":path.unlink(missing_ok=True);return
+    value={"state":state,"time":now}
+    activity=hook_activity(data)
+    if activity:value["activity"]=activity
+    atomic(path,value)
 
 def dot_refresh(state,root=ROOT,now=None):
     """Short-lived explicit Dot status snapshot; local CLI only, never a native hook."""
@@ -58,7 +104,7 @@ def read_dot_refresh(root,now):
 
 def status(root=ROOT, now=None):
     now=time.time() if now is None else now
-    best="idle"; best_time=0
+    best="idle"; best_time=0; activity=None; detail=""
     for p in (root/"events").glob("*.json"):
         if not re.fullmatch(r"[a-f0-9]{64}\.json", p.name): continue
         try:
@@ -68,16 +114,21 @@ def status(root=ROOT, now=None):
             if state not in RANK or age<0 or age>MAX_AGE[state]: continue
             if (RANK[state],float(d["time"]))>(RANK.get(best,0),best_time):
                 best,best_time=state,float(d["time"])
+                label=d.get("activity")
+                activity=label if state=="working" and isinstance(label,str) and label in NATIVE_ACTIVITY else None
+                if state=="working" and active_subagents(root,p.stem,now) and activity!="Compacting context":
+                    activity="Coordinating subagents"
         except (OSError,ValueError,TypeError,KeyError): pass
-    activity = None; detail = ""
     # A deliberate short manual refresh supersedes the inferred Dot watcher only.
     # Independent native Codex events remain authoritative even when the Dot is idle.
     refresh=read_dot_refresh(root,now)
     if refresh is not None:
         state,observed=refresh
         if state in RANK and (RANK[state],observed)>(RANK.get(best,0),best_time):
-            best,best_time=state,observed
-        return {"v":1,"state":best}
+            best,best_time,activity=state,observed,None
+        result={"v":1,"state":best}
+        if activity is not None:result["activity"]=activity
+        return result
     # Separate short-lived records from the optional, read-only desktop watcher.
     # Unknown or stale activity is ignored; the native waiting hook retains priority.
     for p in (root/"dot-events").glob("*.json"):
@@ -257,7 +308,9 @@ if __name__=="__main__":
     if len(sys.argv)==2 and sys.argv[1]=="hook":
         try:
             raw=sys.stdin.buffer.read(2*1024*1024+1)
-            if len(raw)<=2*1024*1024: record(json.loads(raw))
+            if len(raw)<=2*1024*1024:
+                data=json.loads(raw);record(data)
+                if isinstance(data,dict) and data.get("hook_event_name") in {"SubagentStop","Stop"}:print("{}")
         except Exception: pass  # Status is advisory: never block Codex.
     elif len(sys.argv)>=2 and sys.argv[1]=="serve" and len(set(sys.argv[2:]))==len(sys.argv[2:]) and set(sys.argv[2:])<={"--enable-ping","--enable-updates"}:
         serve(enable_ping="--enable-ping" in sys.argv[2:],enable_updates="--enable-updates" in sys.argv[2:])

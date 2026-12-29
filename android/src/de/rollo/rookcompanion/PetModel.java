@@ -3,12 +3,25 @@ final class PetModel {
  static final int COLUMNS=8,CELL_W=192,CELL_H=208;
  enum State {
   IDLE(0,6,0), WALK_RIGHT(1,8,105), WALK_LEFT(2,8,105), WAVE(3,4,150), JUMP(4,5,120),
-  FAILED(5,8,180), WAITING(6,6,230), WORKING(7,6,160), REVIEW(8,6,240);
+  FAILED(5,8,180), WAITING(6,6,230), WORKING(7,6,160), REVIEW(8,6,240),
+  THINKING(11,6,220), RESEARCHING(12,6,180), CODING(13,6,140), SUBAGENTS(14,6,180), COMPACTING(15,6,180), SLEEPING(16,6,440);
   final int row,frames,ms;
   State(int row,int frames,int ms){this.row=row;this.frames=frames;this.ms=ms;}
  }
  private static final int[] IDLE_TIMING={1680,660,660,840,840,1920};
- static boolean dimensions(int w,int h){return w==COLUMNS*CELL_W&&(h==9*CELL_H||h==11*CELL_H);}
+ static boolean dimensions(int w,int h){return w==COLUMNS*CELL_W&&(h==9*CELL_H||h==11*CELL_H||h==17*CELL_H);}
+ static boolean hasRow(State state,int height){return (state.row+1)*CELL_H<=height;}
+ static State fallback(State state){switch(state){case THINKING:case SLEEPING:return State.IDLE;case RESEARCHING:case COMPACTING:return State.REVIEW;case CODING:case SUBAGENTS:return State.WORKING;default:return state;}}
+ static State activityState(State state,String activity){if(state!=State.WORKING)return state;
+  if("Thinking".equals(activity))return State.THINKING;
+  if("Searching the web".equals(activity)||"Using browser".equals(activity)||"Researching".equals(activity))return State.RESEARCHING;
+  if("Using terminal".equals(activity)||"Editing files".equals(activity) )return State.CODING;
+  if("Coordinating subagents".equals(activity))return State.SUBAGENTS;
+  if("Compacting context".equals(activity))return State.COMPACTING;
+  return state;
+ }
+ static final long SLEEP_AFTER_MS=120000;
+ static boolean shouldSleep(boolean enabled,boolean eligible,boolean screen,long idleMs){return enabled&&eligible&&screen&&idleMs>=SLEEP_AFTER_MS;}
  static int frame(State state,long elapsed){
   if(elapsed<0)elapsed=0;
   if(state==State.IDLE){long duration=0;for(int t:IDLE_TIMING)duration+=t;long t=elapsed%duration;
@@ -29,18 +42,18 @@ final class PetModel {
  static String statusCaption(State state,String activity,String detail){
   if(state==null)return "PC offline";
   if(state!=State.WORKING)return "";
-  boolean known="Using browser".equals(activity)||"Using computer".equals(activity)||"Using tools".equals(activity)||"Thinking".equals(activity)||"Searching the web".equals(activity)||"Working".equals(activity);
+  boolean known="Using browser".equals(activity)||"Using computer".equals(activity)||"Using tools".equals(activity)||"Thinking".equals(activity)||"Searching the web".equals(activity)||"Working".equals(activity)||"Researching".equals(activity)||"Using terminal".equals(activity)||"Editing files".equals(activity)||"Coordinating subagents".equals(activity)||"Compacting context".equals(activity);
   if(!known)return "";
   if(detail!=null){
    String d=detail.trim();
    if(!d.isEmpty()&&d.length()<=80&&!d.matches(".*[\\p{Cntrl}].*")&&!d.contains("/")&&!d.contains("@")&&!d.contains("\\")&&!d.matches(".*[A-Za-z0-9_-]{32,}.*")&&!d.equalsIgnoreCase("Working")&&!d.equalsIgnoreCase("Idle")&&!d.equalsIgnoreCase("Waiting")&&!d.equalsIgnoreCase("Ready")&&!d.equalsIgnoreCase("Interrupted"))return d;
   }
-  return "Working".equals(activity)?"":activity;
+  return "Working".equals(activity)||"Thinking".equals(activity)||"Researching".equals(activity)||"Coordinating subagents".equals(activity)||"Compacting context".equals(activity)?"":activity;
  }
  static String pcCheckLabel(State state){
   if(state==null)return "PC unavailable";
   switch(state){
-   case WORKING:return "PC connected: working";
+   case WORKING:case THINKING:case RESEARCHING:case CODING:case SUBAGENTS:case COMPACTING:return "PC connected: working";
    case WAITING:return "PC connected: waiting for attention";
    case WAVE:return "PC connected: ready";
    case FAILED:return "PC connected: interrupted";

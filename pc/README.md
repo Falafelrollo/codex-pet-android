@@ -47,7 +47,7 @@ Follow any Tailscale authorization instructions for Serve. Do not use Funnel, pu
 
 ## 3. Add and review Codex hooks
 
-Locate `%USERPROFILE%/.codex/hooks.json`. Preserve any existing hooks or other configuration. The bridge accepts these seven lifecycle events:
+Locate `%USERPROFILE%/.codex/hooks.json`. Preserve any existing hooks or other configuration. The bridge accepts these base lifecycle events:
 
 | Event | Reaction |
 | --- | --- |
@@ -59,7 +59,7 @@ Locate `%USERPROFILE%/.codex/hooks.json`. Preserve any existing hooks or other c
 | Interrupt | Interrupted animation |
 | SessionEnd | Remove that session's current status |
 
-For each event, use the same command with the actual full paths to your Python executable and status script. This is a full seven-event example for a new hooks file. If you already have hooks, merge only these handlers into your existing event arrays, without replacing the other entries.
+For each event, use the same command with the actual full paths to your Python executable and status script. This is a seven-event base example for a new hooks file. If you already have hooks, merge only these handlers into your existing event arrays, without replacing the other entries.
 
 ```json
 {
@@ -147,6 +147,21 @@ For each event, use the same command with the actual full paths to your Python e
 
 Replace the example paths before saving. With three-second timeouts the SessionEnd and Interrupt hooks stay within Codex's limits. Review the commands and trust the companion hooks in **Codex Settings → Hooks**; do not bypass the trust mechanism.
 
+### Optional extended animation hooks (PC v15, Android v0.15)
+
+Add the following six event arrays with the same command handler and timeout as above, preserving all other hooks. Review and trust the new handlers in Codex Settings → Hooks. Older Codex versions may not support all of them; omit unsupported events. No tool arguments, model text or transcript contents are stored or sent.
+
+| Additional event | Reaction |
+| --- | --- |
+| PreModelRequest | Thinking while a model request is active |
+| PostModelRequest | Return to working |
+| SubagentStart | Coordinate subagents while at least one tracked child is active |
+| SubagentStop | Clear the child marker without marking the parent ready |
+| PreCompact | Compacting context |
+| PostCompact | Return to working |
+
+The existing PreToolUse hook also classifies known terminal, editing and research tool names; PostToolUse returns to working. Hosted web search does not always emit a native tool hook. The phone polls every three seconds, so fast transitions may be missed. Sleep is an optional phone-side idle animation, not a hook or a statement about the remote system.
+
 Codex versions and task types may differ in which hooks they execute. Stop does not guarantee task success; certain failures may not cause a hook to fire. Existing ChatGPT conversations and cloud-only tasks are not automatically observed by this PC hook setup.
 
 ## 4. Pair the phone
@@ -194,7 +209,7 @@ When multiple sessions are active, Waiting takes priority, followed by Working, 
 
 ## Disable or uninstall
 
-Turn off **Double-tap to ping your Dot** and **Follow PC Codex status** on the phone. Disable the optional signed phone update endpoint in the tray manager and exit the manager; remove only its own startup entry if enabled. Stop and remove the separate Dot watcher task (if installed) and the companion PC status bridge task. Remove only the seven companion hook handlers from your hook configuration. If either helper runs manually, stop that console too. Then disable the dedicated Serve endpoint:
+Turn off **Double-tap to ping your Dot** and **Follow PC Codex status** on the phone. Disable the optional signed phone update endpoint in the tray manager and exit the manager; remove only its own startup entry if enabled. Stop and remove the separate Dot watcher task (if installed) and the companion PC status bridge task. Remove only the companion hook handlers from your hook configuration. If either helper runs manually, stop that console too. Then disable the dedicated Serve endpoint:
 
 ```powershell
 tailscale serve --https=8443 off
