@@ -31,7 +31,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Use imported home-screen icon | Reapply a previously imported picture |
 | Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
 | Small status caption | Optional compact pill only when there is extra information, such as Using browser or PC offline; hidden for basic animation states |
-| Animation preview | Try all 15 animation states manually |
+| Animation preview | Try all 18 animation states manually |
 | Sleep after 2 minutes idle | Optional local sleeping animation; wakes on touch, notifications or detected PC activity |
 | Persistent notification | Open settings or hide the pet |
 
@@ -90,6 +90,8 @@ The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watch
 
 Android v0.15 adds thinking, researching, terminal/editing, subagents, context compaction and sleeping animations. Older sprite sheets still work: the app animates the imported character itself with original pixel-style props; no artwork is bundled. With PC v15, additional trusted native hooks reliably identify the documented lifecycle events when emitted. Short events can finish between phone polls. Dot watcher activity remains limited to the exact recognized visible activity labels (for instance Thinking or Using browser); never treat it as native hook telemetry.
 
+Android v0.16 and PC v16 add Update available, Finished and Celebrate reactions as short one-shot animations, using the existing imported sprite. A trusted local caller can publish a fixed reaction with the PC bridge; it never includes message content or a command. Native Codex turn completion uses the Finished animation (not a guarantee of success). A genuine waiting/approval state has priority, and specific native work is preferred over inferred Dot UI activity. Phone-only notification waves remain unchanged.
+
 The bridge sends coarse status and optional short activity descriptions. Detailed captions might reveal private work context, so leave that option off if you want coarse status only. With explicit opt-in, its separate fixed-ping endpoint accepts only an empty request. It cannot read conversations or execute arbitrary remote commands, or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 
 **Forget PC connection** removes the saved pairing from the phone; disabling **Follow PC Codex status** stops polling without forgetting it.
@@ -113,8 +115,9 @@ The app supports transparent sprite atlases with 192 × 208 pixel cells in an ei
 | v1 | 1536 × 1872 px |
 | v2 | 1536 × 2288 px |
 | Extended v3 (optional) | 1536 × 3536 px |
+| Extended v4 (optional) | 1536 × 4160 px |
 
-The extended grid preserves all v1/v2 rows, including the two reserved v2 look-direction rows. Rows 12–17 (one-based) are optional custom artwork for Thinking, Researching, Coding, Subagents, Compacting, Sleeping, respectively; each uses six frames, left to right, with transparent unused cells. Importing the larger sheet requires all six additional rows to be populated. With v1 or v2, the six states use the original imported sprite with animated, code-drawn props instead.
+The extended grid preserves all v1/v2 rows, including the two reserved v2 look-direction rows. Rows 12–17 (one-based) are optional custom artwork for Thinking, Researching, Coding, Subagents, Compacting, Sleeping, respectively; each uses six frames, left to right, with transparent unused cells. Importing the v3 sheet requires all six additional rows to be populated. V4 adds rows 18–20 (one-based) for Update available, Finished and Celebrate, six frames each. Older sheets use the original imported sprite with animated, code-drawn props for any missing extended rows.
 
 The project does not package or redistribute OpenAI's built-in sprite artwork. Supply your own atlas or another compatible atlas you are authorized to use. PNG or WebP, transparent background, maximum 20 MB; the required animation frames must be present. The artwork is imported into private app storage; updates do not need to download it again. A separate custom shortcut image can be imported under Appearance and is never added to the release APK.
 

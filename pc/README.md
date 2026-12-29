@@ -160,7 +160,7 @@ Add the following six event arrays with the same command handler and timeout as 
 | PreCompact | Compacting context |
 | PostCompact | Return to working |
 
-The existing PreToolUse hook also classifies known terminal, editing and research tool names; PostToolUse returns to working. Hosted web search does not always emit a native tool hook. The phone polls every three seconds, so fast transitions may be missed. Sleep is an optional phone-side idle animation, not a hook or a statement about the remote system.
+The existing PreToolUse hook also classifies known terminal, editing and research tool names; PostToolUse returns to working. Hosted web search does not always emit a native tool hook. The phone polls every three seconds, so fast transitions may be missed. PC v16 gives specific verified native activity priority over inferred Dot UI activity. Sleep is an optional phone-side idle animation, not a hook or a statement about the remote system.
 
 Codex versions and task types may differ in which hooks they execute. Stop does not guarantee task success; certain failures may not cause a hook to fire. Existing ChatGPT conversations and cloud-only tasks are not automatically observed by this PC hook setup.
 
@@ -239,6 +239,16 @@ Leave the selected desktop chat open if you want live status. This is a best-eff
 ## Optional fixed double-tap ping
 
 Off by default. Enable serve --enable-ping on the existing local status bridge, run the watcher with -EnablePing (keep the adjacent dot_ping.ps1 helper), then enable **Double-tap to ping your Dot** in the paired Android app. Only one ping-enabled watcher can consume the paired user's request queue; extra ping-enabled watchers fail at startup rather than risk routing one request to multiple Dots. Status-only watchers for other Dots do not consume ping requests. A deliberate double tap submits one authenticated, empty request through the private PC connection. The watcher attempts only the fixed status-refresh message "Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only." to the exact selected open Dot chat, using Windows accessibility controls. It checks for a Dot-specific profile or exact sender/transcript marker, a uniquely identified empty composer, inactive PC input and the exact fixed text before invoking Send once. It refuses to overwrite an existing draft or send to an unknown/closed chat. It allows up to six seconds for the desktop composer to update (within the 20-second request expiry), including when the monitor is off but the PC is awake and unlocked. A locked PC or unavailable accessibility controls still cannot be used reliably. No arbitrary message, destination, URL, command, approval or chat history is accepted or sent. Requests expire after 20 seconds and are rate-limited to one per 45 seconds. Android v0.12 and newer wait up to 25 seconds to retrieve the result and retries only status reads, never the request itself. The Dot can use the local status_bridge.py dot-refresh idle|working|waiting command to publish a 15-second actual-state snapshot; it supersedes inferred Dot activity but never independent native Codex events. It should not count the refresh itself as other work or invent an approval. A reaction is enough after a verified update. If delivery cannot be confirmed, check ChatGPT before repeating; the adapter never retries an uncertain send. If you resumed using the PC during staging, it will not delete text while you are typing. Clear any leftover fixed refresh draft yourself before retrying, without discarding your own draft. This is an experimental desktop UI integration: if the layout or language changes, it fails safely rather than guessing at controls. Use the existing long press to open ChatGPT manually instead.
+
+## Explicit Dot reactions (PC v16 / Android v0.16)
+
+A local trusted caller can request a short one-shot reaction on the paired pet:
+
+    python status_bridge.py dot-event update
+    python status_bridge.py dot-event finished
+    python status_bridge.py dot-event celebrate
+
+Only those three literal labels are accepted. This writes a small expiring local record with an opaque ID; the existing authenticated read-only status endpoint returns it for up to two minutes, unless a genuine Waiting status has priority. The Android app consumes each ID once, including across service restarts. No remote command endpoint, prompt content, notification text, credentials, or app-update action is involved. Call only for real update requests, completed work or milestones; this is not an automatic cloud Dot lifecycle integration. Native Stop indicates a completed turn, not assured success. The phone must be able to reach the PC to receive these explicit reactions.
 
 ## Optional signed phone-requested PC updates
 

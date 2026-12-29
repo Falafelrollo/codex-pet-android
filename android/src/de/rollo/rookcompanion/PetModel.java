@@ -4,14 +4,16 @@ final class PetModel {
  enum State {
   IDLE(0,6,0), WALK_RIGHT(1,8,105), WALK_LEFT(2,8,105), WAVE(3,4,150), JUMP(4,5,120),
   FAILED(5,8,180), WAITING(6,6,230), WORKING(7,6,160), REVIEW(8,6,240),
-  THINKING(11,6,220), RESEARCHING(12,6,180), CODING(13,6,140), SUBAGENTS(14,6,180), COMPACTING(15,6,180), SLEEPING(16,6,440);
+  THINKING(11,6,220), RESEARCHING(12,6,180), CODING(13,6,140), SUBAGENTS(14,6,180), COMPACTING(15,6,180), SLEEPING(16,6,440), UPDATE_AVAILABLE(17,6,200), FINISHED(18,6,160), CELEBRATE(19,6,135);
   final int row,frames,ms;
   State(int row,int frames,int ms){this.row=row;this.frames=frames;this.ms=ms;}
  }
  private static final int[] IDLE_TIMING={1680,660,660,840,840,1920};
- static boolean dimensions(int w,int h){return w==COLUMNS*CELL_W&&(h==9*CELL_H||h==11*CELL_H||h==17*CELL_H);}
+ static boolean dimensions(int w,int h){return w==COLUMNS*CELL_W&&(h==9*CELL_H||h==11*CELL_H||h==17*CELL_H||h==20*CELL_H);}
  static boolean hasRow(State state,int height){return (state.row+1)*CELL_H<=height;}
- static State fallback(State state){switch(state){case THINKING:case SLEEPING:return State.IDLE;case RESEARCHING:case COMPACTING:return State.REVIEW;case CODING:case SUBAGENTS:return State.WORKING;default:return state;}}
+ static State fallback(State state){switch(state){case THINKING:case SLEEPING:return State.IDLE;case COMPACTING:return State.REVIEW;case RESEARCHING:case CODING:case SUBAGENTS:case UPDATE_AVAILABLE:return State.WORKING;case FINISHED:return State.WAVE;case CELEBRATE:return State.JUMP;default:return state;}}
+ static State reactionState(String label){if("update".equals(label))return State.UPDATE_AVAILABLE;if("finished".equals(label))return State.FINISHED;if("celebrate".equals(label))return State.CELEBRATE;return null;}
+ static boolean validReactionId(String id){return id!=null&&id.matches("[A-Za-z0-9_-]{22}");}
  static State activityState(State state,String activity){if(state!=State.WORKING)return state;
   if("Thinking".equals(activity))return State.THINKING;
   if("Searching the web".equals(activity)||"Using browser".equals(activity)||"Researching".equals(activity))return State.RESEARCHING;
@@ -55,7 +57,7 @@ final class PetModel {
   switch(state){
    case WORKING:case THINKING:case RESEARCHING:case CODING:case SUBAGENTS:case COMPACTING:return "PC connected: working";
    case WAITING:return "PC connected: waiting for attention";
-   case WAVE:return "PC connected: ready";
+   case WAVE:case FINISHED:return "PC connected: ready";
    case FAILED:return "PC connected: interrupted";
    default:return "PC connected: idle";
   }

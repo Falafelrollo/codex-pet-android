@@ -17,7 +17,7 @@ final class SpriteAtlas {
  private static Bitmap decode(File file)throws IOException{
   BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getPath(),bounds);
   if(!PetModel.dimensions(bounds.outWidth,bounds.outHeight)||!("image/png".equals(bounds.outMimeType)||"image/webp".equals(bounds.outMimeType)))
-   throw new IOException("Choose a transparent PNG or WebP, 1536 x 1872, 1536 x 2288 or 1536 x 3536 pixels.");
+   throw new IOException("Choose a transparent PNG or WebP, 1536 x 1872, 1536 x 2288, 1536 x 3536 or 1536 x 4160 pixels.");
   BitmapFactory.Options actual=new BitmapFactory.Options();actual.inPreferredConfig=Bitmap.Config.ARGB_8888;
   Bitmap b=BitmapFactory.decodeFile(file.getPath(),actual);if(b==null||!b.hasAlpha())throw new IOException("The sprite sheet needs a transparent background.");
   int w=b.getWidth(),h=b.getHeight();

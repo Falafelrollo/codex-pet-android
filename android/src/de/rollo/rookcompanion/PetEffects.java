@@ -38,6 +38,20 @@ final class PetEffects {
    case SLEEPING:{
     z(c,p,113,52-frame*3,12);z(c,p,137,31-frame*3,18);if(frame>=2)z(c,p,164,9+(5-frame)*2,18);break;
    }
+   case UPDATE_AVAILABLE:{
+    int y=19-(frame<3?frame:5-frame)*5;panel(c,p,120,8,63,59);
+    box(c,p,MINT,148,y,8,29);box(c,p,MINT,143,y+5,18,8);box(c,p,MINT,138,y+10,28,5);
+    box(c,p,LIGHT,134,54,34,4);break;
+   }
+   case FINISHED:{
+    panel(c,p,123,8,61,44);int a=frame/2;
+    box(c,p,MINT,134,27,6,6);if(a>=1){box(c,p,MINT,140,33,6,6);box(c,p,MINT,146,27,6,6);}
+    if(a>=2){box(c,p,MINT,152,21,6,6);box(c,p,MINT,158,15,6,6);}break;
+   }
+   case CELEBRATE:{
+    for(int k=0;k<8;k++){int x=14+(k*29)%164;int y=9+((frame*11+k*13)%58);int color=k%3==0?MINT:k%3==1?0xffffd168:LIGHT;box(c,p,color,x+(frame%2)*2,y,4+(k%2)*2,4);}
+    break;
+   }
    default:break;
   }
   c.restore();

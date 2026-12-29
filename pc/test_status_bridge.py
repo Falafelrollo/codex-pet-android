@@ -1,6 +1,6 @@
 import json,tempfile,unittest,threading,http.client
 from pathlib import Path
-from status_bridge import record,status,token,PingQueue,PcUpdateQueue,make_server,dot_refresh
+from status_bridge import record,status,token,PingQueue,PcUpdateQueue,make_server,dot_refresh,dot_event
 class StatusTest(unittest.TestCase):
  def test_events(self):
   with tempfile.TemporaryDirectory() as d:
@@ -45,6 +45,21 @@ class StatusTest(unittest.TestCase):
    for f in root.rglob("*.json"):
     self.assertNotIn("PRIVATE",f.read_text());self.assertNotIn("private",f.name)
    post("SessionEnd",119);self.assertEqual(status(root,119),{"v":1,"state":"idle"})
+ def test_reaction_and_hook_priority(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);folder=root/"dot-events";folder.mkdir();p=folder/("a"*64+".json")
+   p.write_text(json.dumps({"activity":"Using browser","time":101}))
+   record({"session_id":"native","hook_event_name":"PreToolUse","tool_name":"Bash"},root,100)
+   self.assertEqual(status(root,102)["activity"],"Using terminal")
+   dot_event("update",root,102);first=status(root,103)
+   self.assertEqual(first["reaction"],"update");self.assertEqual(status(root,104)["reaction_id"],first["reaction_id"])
+   record({"session_id":"native","hook_event_name":"PermissionRequest"},root,105)
+   self.assertNotIn("reaction",status(root,106))
+   record({"session_id":"native","hook_event_name":"SessionEnd"},root,107)
+   self.assertEqual(status(root,108)["reaction"],"update")
+   dot_event("celebrate",root,109);self.assertNotEqual(status(root,110)["reaction_id"],first["reaction_id"])
+   self.assertNotIn("reaction",status(root,230))
+   with self.assertRaises(ValueError):dot_event("arbitrary",root,231)
  def test_dot_activity(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d); folder=root/"dot-events";folder.mkdir(); p=folder/("a"*64+".json")

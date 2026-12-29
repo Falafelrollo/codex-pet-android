@@ -65,7 +65,7 @@ public final class MainActivity extends Activity {
   applyIcon.setOnClickListener(v->{if(HomeIconStore.get(this)==null){customIcon.performClick();return;}pinCustomIcon();});
   add(options,text("Pin a shortcut using your pet or your own picture. The app drawer keeps the default icon.",12,MUTED,false),-2,5);
   add(options,text("Animation preview (manual, not connected to Codex)",13,MUTED,false),-2,12);
-  String[] names={"Idle","Walk right","Walk left","Wave","Jump","Failed","Waiting","Working","Review","Thinking","Researching","Coding / tools","Subagents","Compacting","Sleeping"};
+  String[] names={"Idle","Walk right","Walk left","Wave","Jump","Failed","Waiting","Working","Review","Thinking","Researching","Coding / tools","Subagents","Compacting","Sleeping","Update available","Finished","Celebrate"};
   Spinner demo=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);demo.setAdapter(adapter);demo.setSelection(PetModel.fromIndex(prefs.getInt("demo",0)).ordinal());add(options,demo,48,3);
   demo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> v){}public void onItemSelected(AdapterView<?> a,View v,int i,long id){prefs.edit().putInt("demo",i).apply();preview.setBase(PetModel.fromIndex(i));}});
   preview.setBase(PetModel.fromIndex(prefs.getInt("demo",0)));preview.setAnimate(prefs.getBoolean("animate",true));add(root,options,-2,18);

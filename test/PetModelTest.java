@@ -2,9 +2,14 @@ package de.rollo.rookcompanion;
 public final class PetModelTest {
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] args){
-  check(PetModel.dimensions(1536,1872));check(PetModel.dimensions(1536,2288));check(PetModel.dimensions(1536,3536));check(!PetModel.dimensions(1536,1800));check(!PetModel.dimensions(500,500));
-  int count=0;for(PetModel.State s:PetModel.State.values()){if(PetModel.hasRow(s,1872))count+=s.frames;for(long x=-5;x<20000;x+=17){int f=PetModel.frame(s,x);check(f>=0&&f<s.frames);check((f+1)*192<=1536);check((s.row+1)*208<=3536);check(PetModel.hasRow(PetModel.fallback(s),1872));}}
-  check(count==57);check(PetModel.State.values().length==15);
+  check(PetModel.dimensions(1536,1872));check(PetModel.dimensions(1536,2288));check(PetModel.dimensions(1536,3536));check(PetModel.dimensions(1536,4160));check(!PetModel.dimensions(1536,1800));check(!PetModel.dimensions(500,500));
+  int count=0;for(PetModel.State s:PetModel.State.values()){if(PetModel.hasRow(s,1872))count+=s.frames;for(long x=-5;x<20000;x+=17){int f=PetModel.frame(s,x);check(f>=0&&f<s.frames);check((f+1)*192<=1536);check((s.row+1)*208<=4160);check(PetModel.hasRow(PetModel.fallback(s),1872));}}
+  check(count==57);check(PetModel.State.values().length==18);
+  check(PetModel.reactionState("update")==PetModel.State.UPDATE_AVAILABLE);
+  check(PetModel.reactionState("finished")==PetModel.State.FINISHED);
+  check(PetModel.reactionState("celebrate")==PetModel.State.CELEBRATE);
+  check(PetModel.reactionState("arbitrary")==null);check(!PetModel.validReactionId("unknown"));check(PetModel.validReactionId("0123456789012345678901"));
+  check(PetModel.fallback(PetModel.State.RESEARCHING)==PetModel.State.WORKING);
   check(PetModel.activityState(PetModel.State.WORKING,"Thinking")==PetModel.State.THINKING);
   check(PetModel.activityState(PetModel.State.WORKING,"Using browser")==PetModel.State.RESEARCHING);
   check(PetModel.activityState(PetModel.State.WORKING,"Editing files")==PetModel.State.CODING);

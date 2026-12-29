@@ -43,8 +43,14 @@ public final class PetOverlayService extends Service {
      PetModel.State previous=pcState;pcState=result==null?PetModel.State.IDLE:result.state;pcCaption=result==null?"PC offline":result.caption;applyCaption();
      if(previous!=pcState){attentionDismissed=false;wakePet();}
      if(pcState!=PetModel.State.IDLE&&walk&&!touching)endWalk();
+     if(pcState==PetModel.State.WAITING&&previous!=pcState)pet.clearTemporary();
      updateAttention();finishPcCheck(PetModel.pcCheckLabel(result==null?null:result.state));
-     if(!touching&&!walk){pet.setBase(demo());if(pcState==PetModel.State.WAVE&&previous!=pcState)pet.play(PetModel.State.WAVE,3);}
+     if(!touching&&!walk){pet.setBase(demo());boolean reacted=false;
+      if(result!=null&&pcState!=PetModel.State.WAITING&&result.reaction!=null&&!result.reactionId.isEmpty()&&!result.reactionId.equals(prefs.getString("last_reaction_id",""))){
+       prefs.edit().putString("last_reaction_id",result.reactionId).apply();wakePet();pet.play(result.reaction,3);reacted=true;
+      }
+      if(!reacted&&pcState==PetModel.State.FINISHED&&previous!=pcState)pet.play(PetModel.State.FINISHED,3);
+     }
     }
     schedulePc(pcFailures==0?3000:Math.min(60000,3000L<<pcFailures));
    });
@@ -165,7 +171,7 @@ public final class PetOverlayService extends Service {
    default:return true;
   }
  }
- private PetModel.State demo(){PetModel.State state=prefs.getBoolean("pc_status",false)?(pcState==PetModel.State.WAVE?PetModel.State.IDLE:pcState):PetModel.fromIndex(prefs.getInt("demo",0));
+ private PetModel.State demo(){PetModel.State state=prefs.getBoolean("pc_status",false)?(pcState==PetModel.State.FINISHED?PetModel.State.IDLE:pcState):PetModel.fromIndex(prefs.getInt("demo",0));
   if(PetModel.shouldSleep(prefs.getBoolean("pet_sleep",true),state==PetModel.State.IDLE,screen,SystemClock.uptimeMillis()-idleAt))return PetModel.State.SLEEPING;return state;}
  private void move(){if(attached)try{windows.updateViewLayout(pet,layout);positionAttention();}catch(Exception e){stopSelf();}}
  private void updateAttention(){

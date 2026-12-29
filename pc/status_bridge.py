@@ -13,6 +13,8 @@ DOT_ACTIVITY = {"Using browser","Using computer","Using tools","Thinking","Searc
 NATIVE_ACTIVITY = {"Thinking","Researching","Using terminal","Editing files","Coordinating subagents","Compacting context"}
 DOT_LEASE_SECONDS = 10
 DOT_REFRESH_SECONDS = 15
+REACTIONS = {"update","finished","celebrate"}
+REACTION_TTL = 120
 
 def clean_detail(value):
     # Only the optional visible activity caption, never a path, URL, email or apparent token.
@@ -102,6 +104,23 @@ def read_dot_refresh(root,now):
     except (OSError,ValueError,TypeError,KeyError):pass
     return None
 
+def dot_event(reaction,root=ROOT,now=None):
+    """Fixed local notification reaction; never accepts arbitrary text or commands."""
+    if reaction not in REACTIONS:raise ValueError("Invalid Dot reaction")
+    atomic(root/"dot-event.json",{"reaction":reaction,"id":secrets.token_urlsafe(16),"time":time.time() if now is None else now})
+
+def with_reaction(result,root,now):
+    if result["state"]=="waiting":return result
+    try:
+        p=root/"dot-event.json"
+        if p.stat().st_size>256:return result
+        d=json.loads(p.read_text(encoding="utf-8"));reaction=d["reaction"];rid=d["id"]
+        age=now-float(d["time"])
+        if isinstance(reaction,str) and reaction in REACTIONS and isinstance(rid,str) and re.fullmatch(r"[A-Za-z0-9_-]{22}",rid) and 0<=age<=REACTION_TTL:
+            result={**result,"reaction":reaction,"reaction_id":rid}
+    except (OSError,ValueError,TypeError,KeyError):pass
+    return result
+
 def status(root=ROOT, now=None):
     now=time.time() if now is None else now
     best="idle"; best_time=0; activity=None; detail=""
@@ -128,9 +147,10 @@ def status(root=ROOT, now=None):
             best,best_time,activity=state,observed,None
         result={"v":1,"state":best}
         if activity is not None:result["activity"]=activity
-        return result
+        return with_reaction(result,root,now)
     # Separate short-lived records from the optional, read-only desktop watcher.
     # Unknown or stale activity is ignored; the native waiting hook retains priority.
+    specific_native = best=="working" and activity in NATIVE_ACTIVITY
     for p in (root/"dot-events").glob("*.json"):
         if not re.fullmatch(r"[a-f0-9]{64}\.json", p.name): continue
         try:
@@ -138,6 +158,8 @@ def status(root=ROOT, now=None):
             d=json.loads(p.read_text(encoding="utf-8-sig"))
             label=d["activity"]; observed=float(d["time"]); age=now-observed
             if label not in DOT_ACTIVITY or not 0<=age<=DOT_LEASE_SECONDS: continue
+            # Specific native work wins over inferred UI activity; waiting keeps highest rank.
+            if specific_native:continue
             if (RANK["working"],observed)>(RANK.get(best,0),best_time):
                 best,best_time,activity="working",observed,label
                 detail=clean_detail(d.get("detail"))
@@ -145,7 +167,7 @@ def status(root=ROOT, now=None):
     result={"v":1,"state":best}
     if activity is not None: result["activity"]=activity
     if activity is not None and detail: result["detail"]=detail
-    return result
+    return with_reaction(result,root,now)
 
 def token(root=ROOT):
     root.mkdir(parents=True,exist_ok=True)
@@ -316,4 +338,6 @@ if __name__=="__main__":
         serve(enable_ping="--enable-ping" in sys.argv[2:],enable_updates="--enable-updates" in sys.argv[2:])
     elif len(sys.argv)==3 and sys.argv[1]=="dot-refresh":
         dot_refresh(sys.argv[2]);print("dot-refresh:",sys.argv[2])
-    else: raise SystemExit("Use hook, serve [--enable-ping] [--enable-updates], or dot-refresh idle|working|waiting")
+    elif len(sys.argv)==3 and sys.argv[1]=="dot-event":
+        dot_event(sys.argv[2]);print("dot-event:",sys.argv[2])
+    else: raise SystemExit("Use hook, serve [--enable-ping] [--enable-updates], dot-refresh idle|working|waiting, or dot-event update|finished|celebrate")

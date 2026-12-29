@@ -18,7 +18,7 @@ namespace RookTray {
   public PcManifest Manifest;public Dictionary<string,byte[]> Files;
  }
  internal static class Channel {
-  public const int BundledVersion=15;
+  public const int BundledVersion=16;
   public const string Id="rook-companion-pc-v1",InstalledName="pc-release.json";
   public const string ManifestUrl="https://github.com/Falafelrollo/codex-pet-android/releases/download/pc-channel/pc-update.json";
   public const int ManifestLimit=16384,BundleLimit=1024*1024;
