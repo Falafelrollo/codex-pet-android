@@ -1,6 +1,6 @@
-import json,tempfile,unittest
+import json,tempfile,unittest,threading,http.client
 from pathlib import Path
-from status_bridge import record,status,token
+from status_bridge import record,status,token,PingQueue,make_server
 class StatusTest(unittest.TestCase):
  def test_events(self):
   with tempfile.TemporaryDirectory() as d:
@@ -34,4 +34,39 @@ class StatusTest(unittest.TestCase):
    record({"session_id":"native","hook_event_name":"SessionEnd"},root,102)
    p.write_text(json.dumps({"activity":"PRIVATE","time":103}))
    self.assertEqual(status(root,104),{"v":1,"state":"idle"})
+ def test_ping_queue(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); q=PingQueue(root)
+   code,p=q.submit(100);self.assertEqual(code,202);pid=p["id"]
+   self.assertEqual(q.get(pid,101)[1]["state"],"queued")
+   self.assertEqual(q.submit(105)[0],429);self.assertEqual(q.get("invalid",105)[0],404)
+   self.assertEqual(q.get(pid,121)[1]["state"],"expired")
+   q.result_file.write_text(json.dumps({"id":pid,"state":"sent"}))
+   self.assertEqual(q.get(pid,122)[1]["state"],"sent")
+   code,p2=q.submit(145);self.assertEqual(code,202);self.assertNotEqual(p2["id"],pid)
+   self.assertEqual(q.get(pid,145)[0],404)
+   q.result_file.write_text(json.dumps({"id":p2["id"],"state":"processing"}))
+   self.assertEqual(q.get(p2["id"],166)[1]["state"],"unconfirmed")
+ def test_ping_http(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);key=token(root)
+   for enabled in (False,True):
+    server=make_server(root,0,enabled);worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+    try:
+     def request(method,path,body=None,authenticated=True):
+      c=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=2)
+      try:
+       headers={"Authorization":"Bearer "+key} if authenticated else {}
+       c.request(method,path,body,headers);r=c.getresponse();data=r.read();return r.status,data
+      finally:c.close()
+     self.assertEqual(request("GET","/v1/status")[0],200)
+     if not enabled:self.assertEqual(request("POST","/v1/ping")[0],404)
+     else:
+      self.assertEqual(request("POST","/v1/ping",authenticated=False)[0],401)
+      self.assertEqual(request("POST","/v1/ping",b"arbitrary prompt")[0],400)
+      code,data=request("POST","/v1/ping")
+      self.assertEqual(code,202);pid=json.loads(data)["id"]
+      self.assertEqual(json.loads(request("GET","/v1/ping/"+pid)[1])["state"],"queued")
+      self.assertEqual(request("POST","/v1/ping")[0],429)
+    finally:server.shutdown();server.server_close();worker.join(2)
 if __name__=="__main__":unittest.main()

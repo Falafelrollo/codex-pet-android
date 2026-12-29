@@ -1,12 +1,14 @@
 # Optional, read-only status adapter for one visible ChatGPT Dot chat on Windows.
-# Never reads message bodies, sends messages, records screens or executes phone commands.
+# Status-only by default. Optional fixed ping requires explicit enablement and never accepts arbitrary commands.
 param(
     [Parameter(Mandatory=$true)][ValidateLength(1,80)][string]$DotName,
     [ValidateRange(0,86400)][int]$DurationSeconds=0,
     [switch]$ProbeOnly,
-    [switch]$IncludeDetails
+    [switch]$IncludeDetails,
+    [switch]$EnablePing
 )
 $ErrorActionPreference='Stop'
+if($EnablePing -and -not $ProbeOnly){. (Join-Path $PSScriptRoot 'dot_ping.ps1')}
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $ae=[System.Windows.Automation.AutomationElement]
 $types=[System.Windows.Automation.ControlType]
@@ -85,6 +87,7 @@ try {
                 Move-Item -LiteralPath $tempPath -Destination $eventPath -Force
             }elseif(Test-Path -LiteralPath $eventPath){Remove-Item -LiteralPath $eventPath -Force}
         }
+        if($EnablePing -and -not $ProbeOnly){Process-Ping $statusRoot $DotName}
         $summary=if($activity){$activity.activity}else{'No recognized activity'}
         if($summary -ne $last){Write-Output $summary;$last=$summary}
         Start-Sleep -Seconds 2

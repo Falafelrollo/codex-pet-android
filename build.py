@@ -23,7 +23,7 @@ run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanio
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.IntegrationPolicyTest")
 run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AttentionPolicy.java",root/"test/AttentionPolicyTest.java")
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AttentionPolicyTest")
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/GesturePolicy.java",root/"test/GesturePolicyTest.java")
+run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/GesturePolicy.java",src/"src/de/rollo/rookcompanion/PingFeedback.java",root/"test/GesturePolicyTest.java")
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.GesturePolicyTest")
 run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AppSwitchPolicy.java",root/"test/AppSwitchPolicyTest.java")
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AppSwitchPolicyTest")

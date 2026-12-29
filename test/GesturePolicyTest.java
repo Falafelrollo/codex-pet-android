@@ -12,6 +12,13 @@ final class GesturePolicyTest {
   assert GesturePolicy.move(true,false);
   assert !GesturePolicy.move(true,true);
   assert !GesturePolicy.move(false,false);
+  assert GesturePolicy.doubleTap(100,300,300);
+  assert !GesturePolicy.doubleTap(100,401,300);
+  assert !GesturePolicy.doubleTap(-1,200,300);
+  assert !GesturePolicy.doubleTap(200,100,300);
+  assert PingFeedback.label("sent").equals("Ping sent to your Dot");
+  assert PingFeedback.label("draft_present").contains("draft");
+  assert !PingFeedback.label("PRIVATE").contains("PRIVATE");
   System.out.println("Long-press, tap and drag exclusivity checks passed");
  }
 }

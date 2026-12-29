@@ -1,6 +1,6 @@
 # Optional PC status setup
 
-Codex Pet Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes only coarse status, never transcripts, prompts or remote commands. Phone notifications do not require this setup.
+Codex Pet Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes coarse status by default, never transcripts or arbitrary remote commands. The separate fixed-ping endpoint is opt-in. Phone notifications do not require this setup.
 
 Existing Rook Companion installations keep the same PC bridge, storage path, hooks and pairing for compatibility. No migration is required.
 
@@ -198,7 +198,7 @@ Do not reset all Serve configuration, because other apps may rely on it. If you 
 
 ## Optional Dot status watcher
 
-This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published by default. Add `-IncludeDetails` to optionally forward the short visible activity caption from the same header; links, email-like strings, paths and token-like strings are discarded. No message bodies are read or stored. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. It never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
+This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published by default. Add `-IncludeDetails` to optionally forward the short visible activity caption from the same header; links, email-like strings, paths and token-like strings are discarded. No message bodies are read or stored. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. In status-only mode it never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
 
 Use the updated `status_bridge.py` (it retains the existing pairing token), then run the watcher from PowerShell as your normal logged-in Windows user:
 
@@ -209,3 +209,8 @@ Use the updated `status_bridge.py` (it retains the existing pairing token), then
 Replace Rook with the exact displayed name of your own Dot. Stop the console with Ctrl+C. For a finite read-only check, add `-ProbeOnly -DurationSeconds 20`. The bridge expires watcher records after ten seconds even if the watcher exits unexpectedly. Other Codex sessions and their genuine approval hooks remain independent. No Android setting or new network port is necessary; the optional **Small status caption** uses the existing paired connection. Enable or turn it off in the phone app's PC settings.
 
 Leave the selected desktop chat open if you want live status. This is a best-effort UI integration rather than an official Dot event API; it cannot track a closed Dot chat or reliably identify every kind of pending approval.
+
+
+## Optional fixed double-tap ping
+
+Off by default. Enable serve --enable-ping on the existing local status bridge, run the watcher with -EnablePing (keep the adjacent dot_ping.ps1 helper), then enable **Double-tap to ping your Dot** in the paired Android app. A deliberate double tap submits one authenticated, empty request through the private PC connection. The watcher attempts only the fixed message "Ping Rook from my pet. Please reply briefly." to the exact selected open Dot chat, using Windows accessibility controls. It checks for a Dot-specific profile or exact sender/transcript marker, a uniquely identified empty composer, inactive PC input and the exact fixed text before invoking Send once. It refuses to overwrite an existing draft or send to an unknown/closed chat. No arbitrary message, destination, URL, command, approval or chat history is accepted or sent. Requests expire after 20 seconds and are rate-limited to one per 45 seconds. If delivery cannot be confirmed, check ChatGPT before repeating; the adapter never retries an uncertain send. This is an experimental desktop UI integration: if the layout or language changes, it fails safely rather than guessing at controls. Use the existing long press to open ChatGPT manually instead.

@@ -21,7 +21,8 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 
 | Control | What it does |
 | --- | --- |
-| Tap the pet | Wave or jump; with PC status enabled, immediately check the PC and show its current status |
+| Tap the pet | Wave or jump; with PC status enabled, check the PC and show its current status |
+| Double tap (opt-in) | Request one fixed ping to the selected open Dot chat via the paired PC; never send arbitrary text |
 | Drag | Move it anywhere on the screen |
 | Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
 | Appearance | Adjust size, animation and gentle roaming |
@@ -84,9 +85,9 @@ When the PC reports Waiting, an optional **Needs your attention** bubble appears
 
 A single tap on the pet while PC status is enabled checks the paired PC immediately and briefly displays the response (idle, working, waiting, ready, interrupted, or unavailable). This is a read-only status check, not a synthetic hook or a remote command.
 
-The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. It never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex approvals remain the only verified Waiting source.
+The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. Its status-only mode never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex approvals remain the only verified Waiting source.
 
-The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
+The bridge sends coarse status and optional short activity descriptions. With explicit opt-in, its separate fixed-ping endpoint accepts only an empty request. It cannot read conversations or execute arbitrary remote commands, or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 
 **Forget PC connection** removes the saved pairing from the phone; disabling **Follow PC Codex status** stops polling without forgetting it.
 
@@ -123,7 +124,7 @@ This feature is optional and uses no accessibility service. Without Usage Access
 - Internet: GitHub updates and the optional authenticated, private PC status connection.
 - Install unknown apps: needed only for installing an update with Android's installer.
 
-No accessibility automation, screen capture, broad storage, microphone or contact access. The PC connection is read-only, uses a dedicated token, and should never be exposed publicly via Tailscale Funnel. Keep pairing files private.
+No Android accessibility service, screen capture, broad storage, microphone or contact access. The PC connection is read-only by default; the fixed-ping feature is explicitly opt-in. The desktop adapter uses only the selected chat's visible accessibility controls for that fixed message. Both use a dedicated token and should never be exposed publicly via Tailscale Funnel. Keep pairing files private.
 
 ## Troubleshooting
 

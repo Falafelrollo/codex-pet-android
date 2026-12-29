@@ -1,5 +1,5 @@
 """Local-only status adapter; never reads chat transcripts or prompt text."""
-import hashlib, hmac, json, os, re, secrets, sys, tempfile, time
+import hashlib, hmac, json, os, re, secrets, sys, tempfile, time, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -80,20 +80,76 @@ def token(root=ROOT):
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}",value): raise ValueError("Invalid pairing token")
     return value
 
-def serve(root=ROOT, port=8782):
-    key=token(root)
+PING_ID = re.compile(r"[A-Za-z0-9_-]{22}\Z")
+PING_RESULTS = {"processing","sent","needs_chat","draft_present","pc_in_use","not_supported","unconfirmed","expired","failed"}
+PING_TTL = 20
+PING_COOLDOWN = 45
+
+class PingQueue:
+    """One bounded, rate-limited fixed intent. No user-supplied prompt or command."""
+    def __init__(self,root):
+        self.root=root
+        self.request_file=root/"ping-request.json"
+        self.result_file=root/"ping-result.json"
+        self.lock=threading.Lock()
+    def read(self,p):
+        try:
+            if p.stat().st_size>256:return {}
+            d=json.loads(p.read_text(encoding="utf-8-sig"))
+            return d if isinstance(d,dict) else {}
+        except (OSError,ValueError,TypeError):return {}
+    def submit(self,now=None):
+        now=time.time() if now is None else now
+        with self.lock:
+            old=self.read(self.request_file)
+            try:
+                if 0<=now-float(old["time"])<PING_COOLDOWN:return 429,{"v":1,"state":"cooldown"}
+            except (KeyError,ValueError,TypeError):pass
+            pid=secrets.token_urlsafe(16)
+            atomic(self.request_file,{"id":pid,"time":now})
+            return 202,{"v":1,"state":"queued","id":pid}
+    def get(self,pid,now=None):
+        now=time.time() if now is None else now
+        if not PING_ID.fullmatch(pid):return 404,{"v":1,"state":"not_found"}
+        req=self.read(self.request_file)
+        if req.get("id")!=pid:return 404,{"v":1,"state":"not_found"}
+        try:age=now-float(req["time"])
+        except (KeyError,ValueError,TypeError):return 404,{"v":1,"state":"not_found"}
+        if age<0 or age>120:return 410,{"v":1,"state":"expired"}
+        result=self.read(self.result_file)
+        state=result.get("state") if result.get("id")==pid else None
+        if state not in PING_RESULTS:state="queued" if age<=PING_TTL else "expired"
+        elif state=="processing" and age>PING_TTL:state="unconfirmed"
+        return 200,{"v":1,"state":state,"id":pid}
+
+def make_server(root=ROOT, port=8782, enable_ping=False):
+    key=token(root); pings=PingQueue(root)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
-        def do_GET(self):
-            if self.path!="/v1/status":
-                self.send_error(404);return
+        def authorized(self):
             supplied=self.headers.get("Authorization","")
-            if not hmac.compare_digest(supplied.encode(),("Bearer "+key).encode()):
-                self.send_error(401);return
-            body=json.dumps(status(root),separators=(",",":")).encode()
-            self.send_response(200);self.send_header("Content-Type","application/json")
+            return hmac.compare_digest(supplied.encode(),("Bearer "+key).encode())
+        def send_json(self,code,value):
+            body=json.dumps(value,separators=(",",":")).encode()
+            self.send_response(code);self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body)
-    ThreadingHTTPServer(("127.0.0.1",port),Handler).serve_forever()
+        def do_GET(self):
+            if self.path!="/v1/status" and not (enable_ping and self.path.startswith("/v1/ping/")):
+                self.send_error(404);return
+            if not self.authorized():self.send_error(401);return
+            if self.path=="/v1/status":self.send_json(200,status(root))
+            else:
+                code,value=pings.get(self.path[len("/v1/ping/"):]);self.send_json(code,value)
+        def do_POST(self):
+            if not enable_ping or self.path!="/v1/ping":self.send_error(404);return
+            if not self.authorized():self.send_error(401);return
+            # Empty request only. Never accept a prompt, target, URL or arbitrary JSON.
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length","0")!="0":self.send_error(400);return
+            code,value=pings.submit();self.send_json(code,value)
+    return ThreadingHTTPServer(("127.0.0.1",port),Handler)
+
+def serve(root=ROOT, port=8782, enable_ping=False):
+    make_server(root,port,enable_ping).serve_forever()
 
 if __name__=="__main__":
     if len(sys.argv)==2 and sys.argv[1]=="hook":
@@ -102,4 +158,5 @@ if __name__=="__main__":
             if len(raw)<=2*1024*1024: record(json.loads(raw))
         except Exception: pass  # Status is advisory: never block Codex.
     elif len(sys.argv)==2 and sys.argv[1]=="serve": serve()
-    else: raise SystemExit("Use hook or serve")
+    elif sys.argv[1:]==["serve","--enable-ping"]: serve(enable_ping=True)
+    else: raise SystemExit("Use hook or serve [--enable-ping]")

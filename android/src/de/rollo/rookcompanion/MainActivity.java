@@ -76,6 +76,8 @@ public final class MainActivity extends Activity {
   add(pc,text("Optional private Tailscale connection. Receives only a short status, never chat texts or commands.",13,MUTED,false),-2,5);
   Switch pcToggle=toggle("Follow PC Codex status","pc_status",false);add(pc,pcToggle,48,3);
   Switch caption=toggle("Small status caption","status_caption",true);add(pc,caption,48,3);
+  Switch ping=toggle("Double-tap to ping your Dot","double_tap_ping",false);add(pc,ping,48,3);
+  add(pc,text("Optional: a deliberate double tap requests one fixed ping to your open Dot chat via the paired PC. Requires enabling the PC ping adapter; never replaces an existing draft.",12,MUTED,false),-2,4);
   Switch attention=toggle("Attention bubble","attention_bubble",true);add(pc,attention,48,3);
   add(pc,text("When the PC reports Waiting, tap the bubble to open ChatGPT. Approvals stay in ChatGPT.",12,MUTED,false),-2,4);
   pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);
