@@ -17,14 +17,9 @@ final class PcStatusClient {
   if(!"queued".equals(state))return state;
   String id=response.optString("id","");
   if(!id.matches("[A-Za-z0-9_-]{22}"))return "unconfirmed";
-  long deadline=android.os.SystemClock.elapsedRealtime()+16000;
-  while(android.os.SystemClock.elapsedRealtime()<deadline){
-   Thread.sleep(900);
-   JSONObject next=pingRequest(base.resolve("/v1/ping/"+id),token,false);
-   state=next.optString("state","");
-   if(!"queued".equals(state)&&!"processing".equals(state))return state;
-  }
-  return "unconfirmed";
+  // Only retry reads for this fixed request, never repeat the POST.
+  return PingWaitPolicy.await(() -> pingRequest(base.resolve("/v1/ping/"+id),token,false).optString("state",""),
+      android.os.SystemClock::elapsedRealtime,Thread::sleep);
  }
  private static JSONObject pingRequest(URI uri,String token,boolean post)throws Exception{
   HttpURLConnection c=(HttpURLConnection)uri.toURL().openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(4000);c.setReadTimeout(4000);c.setRequestProperty("Authorization","Bearer "+token);

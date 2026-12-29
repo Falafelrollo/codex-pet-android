@@ -8,6 +8,12 @@ function Test-EmptyComposer([string]$Value,[string]$Text,[bool]$SendEnabled){
 function Test-ExactPing([string]$Value,[string]$Text){
     return $Value.Trim() -ceq $FixedDotPing -and $Text.Trim() -ceq $FixedDotPing
 }
+# Accessibility Value/Text can update on different frames, especially when
+# the desktop display is off. Only tolerate the known placeholder/fixed text.
+function Test-PendingPing([string]$Value,[string]$Text){
+    $v=$Value.Trim();$t=$Text.Trim()
+    return ($v -ceq '' -or $v -ceq 'Send a message' -or $v -ceq $FixedDotPing) -and ($t -ceq '' -or $t -ceq 'Send a message' -or $t -ceq $FixedDotPing)
+}
 function Get-PingControls([string]$Name){
     $ae=[System.Windows.Automation.AutomationElement]
     $types=[System.Windows.Automation.ControlType]
@@ -99,7 +105,7 @@ namespace RookCompanion {
     return [RookCompanion.InputIdle]::IsIdle()
 }
 function Send-FixedPing([string]$Name,[double]$Deadline){
-    $original=$null;$sentAttempted=$false
+    $original=$null;$staged=$false;$sentAttempted=$false
     try {
         for($i=0;$i -lt 3;$i++){$original=Get-PingControls $Name;if($original){break};Start-Sleep -Milliseconds 250}
         if(-not $original){return 'needs_chat'}
@@ -110,25 +116,25 @@ function Send-FixedPing([string]$Name,[double]$Deadline){
         if(-not (Same-Composer $original $check) -or -not (Is-Empty $check)){return 'draft_present'}
         if(-not (PC-Idle)){return 'pc_in_use'}
         if([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0 -gt $Deadline){return 'expired'}
+        $staged=$true
         $check.value.SetValue($FixedDotPing)
         $ready=$null
-        for($i=0;$i -lt 5;$i++){
-            Start-Sleep -Milliseconds 150
+        # A monitor-off desktop can process UI updates more slowly. Wait up to
+        # six seconds, but never beyond the original request's expiry.
+        for($i=0;$i -lt 24;$i++){
+            Start-Sleep -Milliseconds 250
+            if([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0 -gt $Deadline){return 'expired'}
+            if(-not (PC-Idle)){return 'unconfirmed'}
             $current=Get-PingControls $Name
             if(-not (Same-Composer $original $current)){return 'unconfirmed'}
             if((Is-Ping $current) -and $current.send.Current.IsEnabled){$ready=$current;break}
-            if(-not (Is-Ping $current) -and -not (Is-Empty $current)){return 'draft_present'}
+            if(-not (Test-PendingPing $current.value.Current.Value $current.text.DocumentRange.GetText(100))){return 'draft_present'}
         }
-        if(-not $ready){
-            # If the only text is still our exact ping, clear it; never clear modified text.
-            $current=Get-PingControls $Name
-            if((Same-Composer $original $current) -and (Is-Ping $current) -and (PC-Idle)){$current.value.SetValue('')}
-            return 'not_supported'
-        }
+        if(-not $ready){return 'not_supported'}
         $final=Get-PingControls $Name
         if(-not (Same-Composer $original $final) -or -not (Is-Ping $final) -or -not $final.send.Current.IsEnabled){return 'draft_present'}
         if(-not (PC-Idle)){return 'unconfirmed'}
-        if([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0 -gt $Deadline){if((Is-Ping $final) -and (PC-Idle)){$final.value.SetValue('')};return 'expired'}
+        if([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0 -gt $Deadline){return 'expired'}
         $sentAttempted=$true
         $final.invoke.Invoke()
         # Never retry: only confirm if the same chat returns to an empty composer.
@@ -139,15 +145,19 @@ function Send-FixedPing([string]$Name,[double]$Deadline){
         }
         return 'unconfirmed'
     }catch{
-        if(-not $sentAttempted -and $original){
+        return 'unconfirmed'
+    }finally{
+        # Clean up only the exact text we staged in the same composer, never
+        # after an attempted send or when the user has resumed using the PC.
+        if($staged -and -not $sentAttempted -and $original){
             try{
                 $c=Get-PingControls $Name
                 if((Same-Composer $original $c) -and (Is-Ping $c) -and (PC-Idle)){$c.value.SetValue('')}
             }catch{}
         }
-        return 'unconfirmed'
     }
 }
+
 function Write-PingResult([string]$Root,[string]$Id,[string]$State){
     $dst=Join-Path $Root 'ping-result.json';$tmp=Join-Path $Root 'ping-result.tmp'
     $record=@{id=$Id;state=$State}|ConvertTo-Json -Compress
