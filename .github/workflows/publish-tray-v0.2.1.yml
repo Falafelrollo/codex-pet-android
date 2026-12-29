@@ -1,0 +1,24 @@
+name: Publish tray v0.2.1
+on:
+  push:
+    branches: [release/tray-v0.2.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish tray-only patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/00dad0958b8addcae51427b8be8ee98b8debc365" --jq .content | base64 -d > Rook-Companion-Tray.exe
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/d18b44abc79b65d34beb14c676b13dc1903034ea" --jq .content | base64 -d > tray-checksum.json
+          printf '%s  %s\n' '6578bdf88cc31d80cb53b6aed79241545360fd0769644d8ca57e0740cb3e15c8' 'Rook-Companion-Tray.exe' | sha256sum -c -
+          printf '%s  %s\n' '6d525000956a53e8398ec629af95e3b19a91265f297be2933920aee470fa0f4b' 'tray-checksum.json' | sha256sum -c -
+          test "$(wc -c < Rook-Companion-Tray.exe)" -eq 108544
+          gh release create tray-v0.2.1 Rook-Companion-Tray.exe tray-checksum.json --repo "$GITHUB_REPOSITORY" --target "e1edd1a360e06f2a3eb5e07625dfda55c5b13361" --title "Rook Companion Tray v0.2.1" --notes "Tray-only TLS 1.2 fix for Windows Framework 4.x processes using an older TLS default. Real signed public PC channel and bundle verified, authenticated installed PC update check returns up to date v14. No OS settings changed, PC scripts and Android v0.14 unchanged. EXE unsigned; verify checksum." --latest=false
+          gh release view v0.14 --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          printf '\n\n**Windows tray manager correction:** use [Tray v0.2.1](https://github.com/Falafelrollo/codex-pet-android/releases/tag/tray-v0.2.1) instead of the original v0.2 EXE attached to this release. Android v0.14 and PC script v14 are unchanged. The tray-only patch fixes HTTPS on Windows systems using older .NET TLS defaults.\n' >> notes.md
+          gh release edit v0.14 --repo "$GITHUB_REPOSITORY" --notes-file notes.md
