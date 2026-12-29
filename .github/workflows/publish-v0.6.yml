@@ -1,0 +1,25 @@
+name: Publish Codex Pet Companion v0.6
+on:
+  push:
+    branches: [release/v0.6]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/e88af7eb481c32cfa4c47de1e9fbfc31b6e9d222" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' 'b3978553ab59062925f3428d35c1fc2ad1693c1032a11b703dc691037b950a65' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":6,"versionName":"0.6","size":45604,"sha256":"b3978553ab59062925f3428d35c1fc2ad1693c1032a11b703dc691037b950a65"}
+          EOF
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.6 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "9e5a5e7077c6c4309b5fe84bf8601470229fd4f1" --title "Codex Pet Companion v0.6" --notes "Long press opens ChatGPT by default without closing the floating pet. Switch it back to Hide in Appearance. Tap, drag and notification Hide remain. Same package, signing key and pairing; no bundled sprite artwork." --latest
