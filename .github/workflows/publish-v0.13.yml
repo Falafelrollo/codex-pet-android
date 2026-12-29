@@ -1,0 +1,23 @@
+name: Publish v0.13
+on:
+  push:
+    branches: [release/v0.13]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/afe04b5d0a7e4251b38fd82d1bf759d85325202c" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' 'ee860730fae87405f2dc8fa9daa14fbfcd6b2fb96496fa82bdebcc142178874e' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 62111
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":13,"versionName":"0.13","size":62111,"sha256":"ee860730fae87405f2dc8fa9daa14fbfcd6b2fb96496fa82bdebcc142178874e"}
+          EOF
+          gh release create v0.13 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "8ca1d091995da32fd1bc6b2fcbd679f0f0786d5b" --title "Codex Pet Companion v0.13" --notes "Audit fixes: Android 8 notification compatibility, animation expiry, asynchronous pairing import and update download rotation safety. Optional desktop watcher permits one ping consumer. Secret-free CI and setup documentation. Six Java programs, five bridge tests and PowerShell safety tests passed; no new permissions." --latest
