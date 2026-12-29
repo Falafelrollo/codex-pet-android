@@ -1,0 +1,58 @@
+name: Publish v0.15 and signed PC channel
+on:
+  push:
+    branches: [release/v0.15]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: fde3b4ece13dd4978c4e0c5068dd82203705e8ef
+          persist-credentials: false
+      - name: Verify and publish exact release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          function FetchBlob($sha,$dest,$digest,$size) {
+            $data=gh api "repos/$($env:GITHUB_REPOSITORY)/git/blobs/$sha" --jq .content
+            if($LASTEXITCODE -ne 0){throw 'Git blob download failed'}
+            [IO.File]::WriteAllBytes((Join-Path (Get-Location) $dest),[Convert]::FromBase64String(($data -join "")))
+            if((Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $digest -or (Get-Item $dest).Length -ne $size){throw "Asset mismatch: $dest"}
+          }
+          FetchBlob 80c9e950e4c5babcd08e98800a310075560d8eed 'Codex-Pet-Companion.apk' 'b6cf1137036edd1c28186e0fb89b663ddaf316c1e78dbfc454a60b02cd12df3d' 70303
+          FetchBlob 3d23a71b38d24a5d2a00edec12e49849f2929fd0 'Rook-PC-Update.json' 'db0d28ea561287f47de4de36ede1e32173b575b55b8f2632e5984f86ab512533' 48109
+          FetchBlob 622dc795b1991a7c2785bfd1fc26b381692fb6fd 'pc-update.json' 'c176ed7374c262f178a3b4f4c9b36c29117e4276f9d1ef721d348c6c2bd1976b' 1101
+          Copy-Item -LiteralPath 'Codex-Pet-Companion.apk' -Destination 'Rook-Companion.apk'
+          $m=@{versionCode=15;versionName='0.15';size=70303;sha256='b6cf1137036edd1c28186e0fb89b663ddaf316c1e78dbfc454a60b02cd12df3d'} | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText((Join-Path (Get-Location) 'update.json'),$m,[Text.UTF8Encoding]::new($false))
+          $c=Get-Content pc-update.json -Raw|ConvertFrom-Json
+          $payload=[Convert]::FromBase64String($c.payload)
+          $sig=[Convert]::FromBase64String($c.signature)
+          $b=[Text.Encoding]::UTF8.GetString($payload)|ConvertFrom-Json
+          if($b.version -ne 15 -or $b.channel -ne 'rook-companion-pc-v1' -or $b.bundleSha256 -ne 'db0d28ea561287f47de4de36ede1e32173b575b55b8f2632e5984f86ab512533' -or $b.bundleSize -ne 48109){throw 'PC manifest mismatch'}
+          $publicText=Get-Content pc/tray/ReleaseKey.cs -Raw
+          if($publicText -notmatch 'CertificateBase64\s*=\s*"([A-Za-z0-9+/=]+)"'){throw 'Public signing certificate missing'}
+          $cert=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($Matches[1]))
+          $rsa=[System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert)
+          if(-not $rsa.VerifyData($payload,$sig,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.RSASignaturePadding]::Pkcs1)){throw 'Invalid PC signature'}
+          $rsa.Dispose();$cert.Dispose()
+          gh release create pc-v15 Rook-PC-Update.json --repo $env:GITHUB_REPOSITORY --target 'fde3b4ece13dd4978c4e0c5068dd82203705e8ef' --title 'Rook Companion PC scripts v15' --notes 'Immutable signed script bundle for the optional Windows tray manager. Verified against the PC update channel manifest.' --latest=false
+          if($LASTEXITCODE -ne 0){throw 'PC bundle publish failed'}
+          $verify=Join-Path $env:RUNNER_TEMP 'rook-pc-v15-verify'
+          New-Item -ItemType Directory -Path $verify -Force | Out-Null
+          gh release download pc-v15 --repo $env:GITHUB_REPOSITORY --pattern Rook-PC-Update.json --dir $verify
+          if($LASTEXITCODE -ne 0 -or (Get-FileHash (Join-Path $verify 'Rook-PC-Update.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $b.bundleSha256){throw 'Published PC bundle mismatch'}
+          gh release view pc-channel --repo $env:GITHUB_REPOSITORY --json tagName 2>$null
+          if($LASTEXITCODE -eq 0){gh release upload pc-channel pc-update.json --repo $env:GITHUB_REPOSITORY --clobber}else{
+            gh release create pc-channel pc-update.json --repo $env:GITHUB_REPOSITORY --target 'fde3b4ece13dd4978c4e0c5068dd82203705e8ef' --title 'Signed Rook Companion PC update channel' --notes 'Stable authenticated update channel for Windows tray managers. Android updates remain on the latest Android release.' --latest=false
+          }
+          if($LASTEXITCODE -ne 0){throw 'PC channel publish failed'}
+          gh release create v0.15 Codex-Pet-Companion.apk Rook-Companion.apk update.json LICENSE NOTICE --repo $env:GITHUB_REPOSITORY --target 'fde3b4ece13dd4978c4e0c5068dd82203705e8ef' --title 'Codex Pet Companion v0.15' --notes 'Six new animations: Thinking, Researching, Coding, Subagents, Compacting, Sleeping. All existing sprite sheets work with animated original props drawn around the imported pet. Optional extended atlas support and manual previews; optional sleep after two idle minutes. Phone notification waves remain independent. PC v15 signed scripts add more native hook activity; review and trust the optional additional hooks in Codex. Dot watcher still only recognizes existing visible activity labels. No new Android permissions or bundled pet artwork. Seven Java test programs, eight Python tests, PowerShell safety checks and 44 isolated tray assertions passed. Physical phone visual verification pending.' --latest
+          if($LASTEXITCODE -ne 0){throw 'Android release publish failed'}
