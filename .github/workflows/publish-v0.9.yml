@@ -1,0 +1,23 @@
+name: Publish v0.9
+on:
+  push:
+    branches: [release/v0.9]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/ac545c30270688bb65cf1694a5a7254ca94c5c74" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' 'd66ac1c9238e887209ef250f4910a877ade44cdd4ae40a9f9231ee490e56fe9e' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 58015
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":9,"versionName":"0.9","size":58015,"sha256":"d66ac1c9238e887209ef250f4910a877ade44cdd4ae40a9f9231ee490e56fe9e"}
+          EOF
+          gh release create v0.9 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "63589a33371664070e354224b35065a365a17813" --title "Codex Pet Companion v0.9" --notes "Optional small rounded status caption under the pet, plus an opt-in Windows Dot activity watcher. The watcher follows only the selected open Dot chat and forwards allowlisted generic activity labels, never messages or screenshots. Existing PC pairing and native hooks remain compatible; update the PC bridge for specific Dot activity labels. No new Android permissions. Five Android test programs and both Python bridge tests passed." --latest
