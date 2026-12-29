@@ -1,0 +1,23 @@
+name: Publish v0.7
+on:
+  push:
+    branches: [release/v0.7]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/f7e9a851c2f659f970c161def2cb5b6b3d3f2d22" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' '2cec2f6252daf4dc811b6c4969c717e60cfdb7a34fbf7973b82f131a781885cf' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 49700
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":7,"versionName":"0.7","size":49700,"sha256":"2cec2f6252daf4dc811b6c4969c717e60cfdb7a34fbf7973b82f131a781885cf"}
+          EOF
+          gh release create v0.7 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "599e3c1ee5df31fd4f722a44605cc0b710c62ea5" --title "Codex Pet Companion v0.7" --notes "Optional long-hold app switching: open ChatGPT, hold again to return to the last launchable app. Requires opt-in Android Usage Access. Foreground package checks occur only on a hold, locally with no retained history or transmitted data. Attention bubble always opens ChatGPT. Existing hide gesture remains configurable. No PC bridge update needed." --latest
