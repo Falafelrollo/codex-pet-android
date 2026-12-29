@@ -147,3 +147,7 @@ A portable toolchain with the same layout as the OpenReader Remote toolchain can
 Local development builds signed with a different key cannot update the published release in place. Signing keys, pairing tokens, private state and sprite art must never be committed.
 
 Found a bug or have an idea? [Open an issue](https://github.com/Falafelrollo/codex-pet-android/issues).
+
+## License
+
+Codex Pet Companion is licensed under the [Apache License, Version 2.0](LICENSE) (SPDX: Apache-2.0). See [NOTICE](NOTICE). Imported sprite sheets and custom icon artwork are not covered by this license. The official Codex pet artwork is not bundled or redistributed. Third-party software and trademarks retain their respective rights. The Android build includes the project license and notice.

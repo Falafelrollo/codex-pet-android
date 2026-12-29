@@ -33,6 +33,7 @@ run(jdk/"javac.exe","-encoding","UTF-8","-source","8","-target","8","-classpath"
 run(jdk/"java.exe","-cp",buildtools/"lib/d8.jar","com.android.tools.r8.D8","--min-api","26","--lib",androidjar,"--output",dex,*list(classes.rglob("*.class")))
 with zipfile.ZipFile(work/"unsigned.apk","a",compression=zipfile.ZIP_DEFLATED) as z:
     for f in dex.glob("classes*.dex"):z.write(f,f.name)
+    for name in ("LICENSE","NOTICE"):z.write(root/name,"META-INF/"+name)
 run(buildtools/"zipalign.exe","-f","-p","4",work/"unsigned.apk",work/"aligned.apk")
 sign=Path(os.environ["LOCALAPPDATA"])/"RookCompanion"/"signing";sign.mkdir(parents=True,exist_ok=True)
 key=sign/"release.p12";pwfile=sign/"password.txt"
@@ -49,6 +50,7 @@ run(*signer,"verify","--verbose",apk)
 run(buildtools/"aapt2.exe","dump","badging",apk)
 with zipfile.ZipFile(apk) as z:
     assert z.testzip() is None and "classes.dex" in z.namelist()
+    for name in ("LICENSE","NOTICE"):assert z.read("META-INF/"+name)==(root/name).read_bytes()
     assert not any(n.startswith("assets/") or n.endswith(".webp") for n in z.namelist()),"No built-in art in distributable APK"
 print("APK_READY",apk,apk.stat().st_size,"SHA256",hashlib.sha256(apk.read_bytes()).hexdigest())
 
