@@ -42,7 +42,7 @@ Both integrations are optional and can be used together. The companion still wor
 
 | | Phone notifications | PC Codex status |
 | --- | --- | --- |
-| Requirements | ChatGPT Android app | Codex, Python and Tailscale on your PC |
+| Requirements | ChatGPT Android app | Codex and Python on PC; Tailscale installed on **both PC and phone** |
 | Reaction | Waves on new ChatGPT notifications | Working, waiting, completion and interruption animations |
 | PC needed | No | Yes |
 | Reads chat content | No | No |
@@ -70,11 +70,14 @@ flowchart LR
     E[ChatGPT Android notifications] --> D
 ```
 
-1. Set up the [PC status bridge](pc/README.md) on your Windows computer.
-2. Review and trust the companion lifecycle hooks in **Codex Settings → Hooks**.
-3. Connect the phone and PC to your private Tailscale network.
-4. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
-5. Enable **Follow PC Codex status** and show the pet.
+1. Install Tailscale on [Windows](https://tailscale.com/download/windows) **and on your Android phone** ([Android download](https://tailscale.com/download/android)).
+2. Sign in on both devices with the same Tailscale account and connect to the same private tailnet. Accept the Android VPN permission request, and leave Tailscale connected while using PC status.
+3. Set up the [PC status bridge](pc/README.md) on Windows.
+4. Review and trust the companion lifecycle hooks in **Codex Settings → Hooks**.
+5. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
+6. Enable **Follow PC Codex status** and show the pet. The PC must be online and reachable through Tailscale.
+
+Tailscale is not needed for standalone pet mode or phone-only ChatGPT notification reactions.
 
 When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
 
