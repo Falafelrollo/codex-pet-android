@@ -1,0 +1,23 @@
+name: Publish v0.8
+on:
+  push:
+    branches: [release/v0.8]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/d5f648d7493a6afce0e76aaefe563afef38e8929" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' '4067c8b54f599ce64e9f334d9eff8f4f4e6b2678acc2023b02b89de748a9b119' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 53919
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":8,"versionName":"0.8","size":53919,"sha256":"4067c8b54f599ce64e9f334d9eff8f4f4e6b2678acc2023b02b89de748a9b119"}
+          EOF
+          gh release create v0.8 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "54089a7904aa86407d8b4d5ebcb97835baeaad08" --title "Codex Pet Companion v0.8" --notes "Tap the pet to wave and immediately check the paired PC status. A brief result confirms connected state or unavailable. Read-only existing endpoint; no fake hooks, no added permissions, no PC bridge update. Standalone pet taps remain playful. All five Android test programs passed." --latest
