@@ -1,0 +1,23 @@
+name: Publish v0.12
+on:
+  push:
+    branches: [release/v0.12]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/76738c5a61e1b1223870314eb00c3675800db73b" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' '4e9ae8ab017ea055c902b58cb608a8eeed64b0d3ea2a9877a3877f5c53079543' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 58015
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":12,"versionName":"0.12","size":58015,"sha256":"4e9ae8ab017ea055c902b58cb608a8eeed64b0d3ea2a9877a3877f5c53079543"}
+          EOF
+          gh release create v0.12 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "6d3258414dc30ca92c5ed61b42028b68289bd9c0" --title "Codex Pet Companion v0.12" --notes "Longer double-tap status result wait (25 seconds), with bounded retries of status reads only. Updated optional PC watcher allows six seconds for a slow desktop composer while preserving exact chat and draft guards. All five Android test programs and mocked desktop safety tests passed. No added permissions." --latest
