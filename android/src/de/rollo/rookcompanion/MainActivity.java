@@ -44,7 +44,11 @@ public final class MainActivity extends Activity {
     else Toast.makeText(this,"This launcher does not support pet shortcuts.",Toast.LENGTH_LONG).show();}
    catch(Exception e){Toast.makeText(this,"Could not create the home-screen shortcut.",Toast.LENGTH_LONG).show();}
   });
-  add(options,text("Adds a shortcut with your imported pet. The app drawer keeps the default icon.",12,MUTED,false),-2,5);
+  Button customIcon=button("Import custom home-screen icon",false);add(options,customIcon,48,8);
+  customIcon.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/jpeg","image/webp"});startActivityForResult(i,7);});
+  Button applyIcon=button("Use imported home-screen icon",false);add(options,applyIcon,48,8);
+  applyIcon.setOnClickListener(v->{if(HomeIconStore.get(this)==null){customIcon.performClick();return;}pinCustomIcon();});
+  add(options,text("Pin a shortcut using your pet or your own picture. The app drawer keeps the default icon.",12,MUTED,false),-2,5);
   add(options,text("Animation preview (manual, not connected to Codex)",13,MUTED,false),-2,12);
   String[] names={"Idle","Walk right","Walk left","Wave","Jump","Failed","Waiting","Working","Review"};
   Spinner demo=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);demo.setAdapter(adapter);demo.setSelection(PetModel.fromIndex(prefs.getInt("demo",0)).ordinal());add(options,demo,48,3);
@@ -60,6 +64,8 @@ public final class MainActivity extends Activity {
   LinearLayout pc=card();add(pc,text("PC Codex status",18,FG,true),-2,0);
   add(pc,text("Optional private Tailscale connection. Receives only a short status, never chat texts or commands.",13,MUTED,false),-2,5);
   Switch pcToggle=toggle("Follow PC Codex status","pc_status",false);add(pc,pcToggle,48,3);
+  Switch attention=toggle("Attention bubble","attention_bubble",true);add(pc,attention,48,3);
+  add(pc,text("When the PC reports Waiting, tap the bubble to open ChatGPT. Approvals stay in ChatGPT.",12,MUTED,false),-2,4);
   pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);
   Button pair=button("Import PC pairing file",false);add(pc,pair,48,8);pair.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,6);});
   Button forget=button("Forget PC connection",false);add(pc,forget,48,8);forget.setOnClickListener(v->{prefs.edit().remove("pc_url").remove("pc_token").putBoolean("pc_status",false).apply();pcToggle.setChecked(false);refresh();});
@@ -87,6 +93,10 @@ public final class MainActivity extends Activity {
  private Switch toggle(String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(FG);s.setTextSize(15);s.setPadding(0,0,dp(5),0);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());return s;}
  private void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/webp"});startActivityForResult(i,4);}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+  if(request==7&&result==RESULT_OK&&data!=null&&data.getData()!=null){
+   Uri iconUri=data.getData();io.submit(()->{try{HomeIconStore.importIcon(this,iconUri);runOnUiThread(()->{if(!isDestroyed()){Toast.makeText(this,"Custom icon saved",Toast.LENGTH_SHORT).show();pinCustomIcon();}});}
+    catch(Exception e){runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle("Icon import failed").setMessage(e.getMessage()==null?"Choose a valid picture.":e.getMessage()).setPositiveButton("Done",null).show();});}});return;
+  }
   if(request==6&&result==RESULT_OK&&data!=null&&data.getData()!=null){
    try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();byte[] a=new byte[256];int n;while((n=in.read(a))!=-1){if(b.size()+n>4096)throw new java.io.IOException("Pairing file too large");b.write(a,0,n);}
     org.json.JSONObject j=new org.json.JSONObject(b.toString("UTF-8"));String url=j.getString("url"),key=j.getString("token");
@@ -100,6 +110,7 @@ public final class MainActivity extends Activity {
    catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;importing=false;refresh();new AlertDialog.Builder(this).setTitle("Could not import pet").setMessage(e.getMessage()==null?"Choose a valid transparent sprite sheet.":e.getMessage()).setPositiveButton("OK",null).show();});}
   });
  }
+ private void pinCustomIcon(){try{if(PetShortcut.pin(this,true))Toast.makeText(this,"Confirm Add to Home screen if prompted.",Toast.LENGTH_LONG).show();else Toast.makeText(this,"This launcher does not support custom shortcuts.",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Could not create the shortcut.",Toast.LENGTH_LONG).show();}}
  private void showPet(){
   if(SpriteAtlas.get(this)==null){choose();return;}
   if(!Settings.canDrawOverlays(this)){

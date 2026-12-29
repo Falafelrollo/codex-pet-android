@@ -21,6 +21,8 @@ run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanio
 run(jdk/"java.exe","-cp",test,"de.rollo.rookcompanion.PetModelTest")
 run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/NotificationPolicy.java",src/"src/de/rollo/rookcompanion/UpdatePolicy.java",src/"src/de/rollo/rookcompanion/PcPairingPolicy.java",root/"test/IntegrationPolicyTest.java")
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.IntegrationPolicyTest")
+run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AttentionPolicy.java",root/"test/AttentionPolicyTest.java")
+run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AttentionPolicyTest")
 run(buildtools/"aapt2.exe","compile","--dir",src/"res","-o",work/"resources.zip")
 run(buildtools/"aapt2.exe","link","-I",androidjar,"--manifest",src/"AndroidManifest.xml","-o",work/"unsigned.apk",work/"resources.zip")
 run(jdk/"javac.exe","-encoding","UTF-8","-source","8","-target","8","-classpath",androidjar,"-d",classes,*list((src/"src").rglob("*.java")))

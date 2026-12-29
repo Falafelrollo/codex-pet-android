@@ -3,6 +3,10 @@ import android.app.*;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.TextView;
+import android.widget.Toast;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -15,7 +19,7 @@ public final class PetOverlayService extends Service {
  private static volatile PetOverlayService instance;
  static void notificationReaction(){PetOverlayService s=instance;if(s!=null)s.h.post(()->{if(s.attached&&s.screen&&!s.touching&&s.prefs.getBoolean("chat_notifications",false)){s.endWalk();s.pet.play(PetModel.State.WAVE,3);s.scheduleRoam();}});}
  private static final String CHANNEL="rook_overlay";private static final int NOTICE=12;
- private WindowManager windows;private WindowManager.LayoutParams layout;private PetView pet;
+ private WindowManager windows;private WindowManager.LayoutParams layout,bubbleLayout;private PetView pet;private TextView bubble;private boolean attentionDismissed,pcConnected;private int displayWidth,displayHeight;
  private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false;
  private final ExecutorService pcIo=Executors.newSingleThreadExecutor();
  private PetModel.State pcState=PetModel.State.IDLE;private boolean pcBusy;private int pcEpoch,pcFailures;
@@ -28,8 +32,11 @@ public final class PetOverlayService extends Service {
    PetModel.State state=null;try{state=PcStatusClient.fetch(url,key);}catch(Exception ignored){}
    PetModel.State result=state;h.post(()->{pcBusy=false;if(!attached)return;
     if(epoch==pcEpoch&&screen&&prefs.getBoolean("pc_status",false)){
-     pcConnection=result==null?"PC unavailable; retrying":"Connected to PC";pcFailures=result==null?Math.min(5,pcFailures+1):0;
+     pcConnected=result!=null;pcConnection=result==null?"PC unavailable; retrying":"Connected to PC";pcFailures=result==null?Math.min(5,pcFailures+1):0;
      PetModel.State previous=pcState;pcState=result==null?PetModel.State.IDLE:result;
+     if(previous!=pcState)attentionDismissed=false;
+     if(pcState==PetModel.State.WAITING&&walk&&!touching)endWalk();
+     updateAttention();
      if(!touching&&!walk){pet.setBase(demo());if(pcState==PetModel.State.WAVE&&previous!=pcState)pet.play(PetModel.State.WAVE,3);}
     }
     schedulePc(pcFailures==0?3000:Math.min(60000,3000L<<pcFailures));
@@ -37,7 +44,7 @@ public final class PetOverlayService extends Service {
   });
  }};
  private void schedulePc(long delay){h.removeCallbacks(pcPoll);if(attached&&screen&&prefs.getBoolean("pc_status",false)&&!pcBusy)h.postDelayed(pcPoll,delay);}
- private void resetPc(){pcEpoch++;pcState=PetModel.State.IDLE;pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
+ private void resetPc(){pcEpoch++;pcState=PetModel.State.IDLE;pcConnected=false;attentionDismissed=false;updateAttention();pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
  private int maxX,maxY,downX,downY;private float rawX,rawY;private long walkAt;private int walkFrom,walkTo;
  private final Handler h=new Handler(Looper.getMainLooper());private final Random random=new Random();
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -56,10 +63,10 @@ public final class PetOverlayService extends Service {
   float f=Math.min(1,(SystemClock.uptimeMillis()-walkAt)/1200f);layout.x=PetModel.clamp(Math.round(walkFrom+(walkTo-walkFrom)*f),maxX);
   move();if(f<1)h.postDelayed(this,50);else{endWalk();saveLocation();}
  }};
- private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){endWalk();applySettings();}}});
+ private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){endWalk();applySettings();}}});
  private final BroadcastReceiver display=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   screen=Intent.ACTION_SCREEN_ON.equals(i.getAction());if(pet!=null)pet.setRenderEnabled(screen);
-  if(!screen){h.removeCallbacks(roam);h.removeCallbacks(pcPoll);endWalk();}else{scheduleRoam();schedulePc(0);}
+  if(!screen){h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
@@ -89,7 +96,7 @@ public final class PetOverlayService extends Service {
   return START_NOT_STICKY;
  }
  private void fit(boolean update){
-  DisplayMetrics m=new DisplayMetrics();windows.getDefaultDisplay().getMetrics(m);
+  DisplayMetrics m=new DisplayMetrics();windows.getDefaultDisplay().getMetrics(m);displayWidth=m.widthPixels;displayHeight=m.heightPixels;
   int width=dp(PetModel.size(prefs.getInt("size",80))),height=Math.round(width*208f/192f);
   layout.width=width;layout.height=height;maxX=Math.max(0,m.widthPixels-width-dp(4));maxY=Math.max(0,m.heightPixels-height-dp(12));
   layout.x=PetModel.fromRatio(prefs.getFloat("x",.95f),maxX);layout.y=PetModel.fromRatio(prefs.getFloat("y",.35f),maxY);if(update)move();
@@ -113,14 +120,44 @@ public final class PetOverlayService extends Service {
   }
  }
  private PetModel.State demo(){return prefs.getBoolean("pc_status",false)?(pcState==PetModel.State.WAVE?PetModel.State.IDLE:pcState):PetModel.fromIndex(prefs.getInt("demo",0));}
- private void move(){if(attached)try{windows.updateViewLayout(pet,layout);}catch(Exception e){stopSelf();}}
+ private void move(){if(attached)try{windows.updateViewLayout(pet,layout);positionAttention();}catch(Exception e){stopSelf();}}
+ private void updateAttention(){
+  boolean visible=AttentionPolicy.visible(attached,screen,prefs!=null&&prefs.getBoolean("attention_bubble",true),pcConnected,pcState==PetModel.State.WAITING,attentionDismissed);
+  if(!visible){removeAttention();return;}
+  if(bubble!=null){positionAttention();return;}
+  try{
+   int width=Math.min(dp(180),displayWidth),height=dp(55);
+   TextView v=new TextView(this);v.setText("Needs your attention\nOpen ChatGPT");
+   v.setTextColor(0xffe6edff);v.setTextSize(13);v.setGravity(Gravity.CENTER);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+   v.setContentDescription("Needs your attention. Open ChatGPT to review.");v.setClickable(true);
+   GradientDrawable background=new GradientDrawable();background.setColor(0xff25395b);background.setCornerRadius(dp(14));background.setStroke(dp(1),0xff8daaff);v.setBackground(background);
+   bubbleLayout=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+   bubbleLayout.gravity=Gravity.TOP|Gravity.LEFT;bubbleLayout.setTitle("Companion attention");
+   bubbleLayout.x=AttentionPolicy.x(layout.x,layout.width,width,displayWidth);
+   bubbleLayout.y=AttentionPolicy.y(layout.y,layout.height,height,displayHeight,dp(6));
+   v.setOnClickListener(clicked->openChatGPT());v.setOnLongClickListener(clicked->{attentionDismissed=true;removeAttention();return true;});
+   windows.addView(v,bubbleLayout);bubble=v;
+  }catch(Exception e){removeAttention();}
+ }
+ private void positionAttention(){if(bubble==null||bubbleLayout==null)return;
+  try{bubbleLayout.width=Math.min(dp(180),displayWidth);bubbleLayout.x=AttentionPolicy.x(layout.x,layout.width,bubbleLayout.width,displayWidth);bubbleLayout.y=AttentionPolicy.y(layout.y,layout.height,bubbleLayout.height,displayHeight,dp(6));windows.updateViewLayout(bubble,bubbleLayout);}catch(Exception e){removeAttention();}
+ }
+ private void removeAttention(){if(bubble!=null){try{windows.removeViewImmediate(bubble);}catch(Exception ignored){}bubble=null;}bubbleLayout=null;}
+ private void openChatGPT(){
+  try{
+   Intent intent=getPackageManager().getLaunchIntentForPackage(NotificationPolicy.CHATGPT);
+   if(intent==null){Toast.makeText(this,"Open ChatGPT to review the request.",Toast.LENGTH_LONG).show();return;}
+   intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(intent);
+   attentionDismissed=true;removeAttention();
+  }catch(Exception e){Toast.makeText(this,"Could not open ChatGPT. Open it manually.",Toast.LENGTH_LONG).show();}
+ }
  private void saveLocation(){if(layout!=null)prefs.edit().putFloat("x",PetModel.ratio(layout.x,maxX)).putFloat("y",PetModel.ratio(layout.y,maxY)).apply();}
  private void endWalk(){walk=false;h.removeCallbacks(step);if(pet!=null)pet.setBase(demo());}
  private void applySettings(){pet.setAnimate(prefs.getBoolean("animate",true));pet.setBase(demo());scheduleRoam();}
  private void scheduleRoam(){h.removeCallbacks(roam);if(attached&&screen&&prefs.getBoolean("roam",false)&&prefs.getBoolean("animate",true))h.postDelayed(roam,12000);}
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(attached){endWalk();fit(true);}}
  @Override public void onDestroy(){
-  running=false;if(instance==this)instance=null;pcIo.shutdownNow();pcConnection="Pet not running";h.removeCallbacksAndMessages(null);if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
+  running=false;if(instance==this)instance=null;pcIo.shutdownNow();pcConnection="Pet not running";h.removeCallbacksAndMessages(null);removeAttention();if(attached){saveLocation();try{windows.removeViewImmediate(pet);}catch(Exception ignored){}attached=false;}
   if(prefs!=null)prefs.unregisterOnSharedPreferenceChangeListener(settings);try{unregisterReceiver(display);}catch(Exception ignored){}stopForeground(true);super.onDestroy();
  }
 }

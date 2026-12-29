@@ -26,10 +26,11 @@ Requires Android 8 (API 26) or newer. No PC connection is required to use the fl
 | Long press | Hide the pet |
 | Appearance | Adjust size, animation and gentle roaming |
 | Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
+| Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) for the shortcut |
 | Animation preview | Try the available animation states manually |
 | Persistent notification | Open settings or hide the pet |
 
-The default launcher icon is an original blue robot. The optional home-screen shortcut uses the sprite you imported locally; the app drawer keeps the default icon.
+The default launcher icon is an original blue robot. The optional home-screen shortcut uses the sprite you imported locally or a separate image you choose; the app drawer keeps the default icon.
 
 Android can hide overlays on sensitive screens. The app respects that behavior.
 
@@ -70,6 +71,8 @@ flowchart LR
 3. Connect the phone and PC to your private Tailscale network.
 4. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
 5. Enable **Follow PC Codex status** and show the pet.
+
+When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
 
 The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online.
 
