@@ -23,7 +23,7 @@ Requires Android 8 (API 26) or newer. No PC connection is required to use the fl
 | --- | --- |
 | Tap the pet | Wave or jump |
 | Drag | Move it anywhere on the screen |
-| Long press | Hide the pet |
+| Long press | Open ChatGPT by default; switch to Hide pet in Appearance |
 | Appearance | Adjust size, animation and gentle roaming |
 | Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
 | Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) for the shortcut |

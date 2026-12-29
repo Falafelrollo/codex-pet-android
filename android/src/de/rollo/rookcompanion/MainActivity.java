@@ -31,13 +31,15 @@ public final class MainActivity extends Activity {
   importButton=button("Import pet sprite sheet",true);add(root,importButton,52,16);importButton.setOnClickListener(v->choose());
   show=button("Show pet over apps",true);hide=button("Hide pet",false);LinearLayout actions=new LinearLayout(this);actions.addView(show,new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,dp(52),1);hp.leftMargin=dp(10);actions.addView(hide,hp);add(root,actions,-2,10);
   show.setOnClickListener(v->showPet());hide.setOnClickListener(v->{stopService(new Intent(this,PetOverlayService.class));refresh();});
-  add(root,text("Drag to move. Tap to wave or jump. Hold the pet, or tap Hide in its notification, to dismiss it.",13,MUTED,false),-2,9);
+  add(root,text("Drag to move. Tap to wave or jump. Hold to open ChatGPT (adjustable in Appearance). Hide the pet here or in its notification.",13,MUTED,false),-2,9);
   LinearLayout options=card();add(options,text("Appearance",18,FG,true),-2,0);
   sizeText=text("",14,MUTED,false);add(options,sizeText,-2,10);SeekBar bar=new SeekBar(this);bar.setMax(72);bar.setProgress(PetModel.size(prefs.getInt("size",80))-48);bar.setContentDescription("Pet size");add(options,bar,43,3);
   bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int n,boolean user){sizeText.setText("Pet size: "+(48+n)+" dp");if(user)prefs.edit().putInt("size",48+n).apply();}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   sizeText.setText("Pet size: "+PetModel.size(prefs.getInt("size",80))+" dp");
   Switch animate=toggle("Animate pet","animate",true);animate.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("animate",on).apply();preview.setAnimate(on);});add(options,animate,48,3);
   Switch roam=toggle("Gentle roaming","roam",false);add(options,roam,48,3);
+  Switch holdAction=toggle("Hold pet to open ChatGPT","hold_opens_chatgpt",true);add(options,holdAction,48,3);
+  add(options,text("Turn off to make a long press hide the pet instead.",12,MUTED,false),-2,4);
   Button pin=button("Use my pet as home-screen icon",false);add(options,pin,48,10);
   pin.setOnClickListener(v->{if(SpriteAtlas.get(this)==null){choose();return;}
    try{if(PetShortcut.pin(this))Toast.makeText(this,"Confirm the home-screen shortcut if prompted.",Toast.LENGTH_LONG).show();

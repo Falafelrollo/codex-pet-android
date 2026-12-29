@@ -20,7 +20,7 @@ public final class PetOverlayService extends Service {
  static void notificationReaction(){PetOverlayService s=instance;if(s!=null)s.h.post(()->{if(s.attached&&s.screen&&!s.touching&&s.prefs.getBoolean("chat_notifications",false)){s.endWalk();s.pet.play(PetModel.State.WAVE,3);s.scheduleRoam();}});}
  private static final String CHANNEL="rook_overlay";private static final int NOTICE=12;
  private WindowManager windows;private WindowManager.LayoutParams layout,bubbleLayout;private PetView pet;private TextView bubble;private boolean attentionDismissed,pcConnected;private int displayWidth,displayHeight;
- private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false;
+ private SharedPreferences prefs;private boolean attached,screen=true,dragging,touching,walk=false,holdFired;
  private final ExecutorService pcIo=Executors.newSingleThreadExecutor();
  private PetModel.State pcState=PetModel.State.IDLE;private boolean pcBusy;private int pcEpoch,pcFailures;
  static volatile String pcConnection="Not connected";
@@ -48,7 +48,12 @@ public final class PetOverlayService extends Service {
  private int maxX,maxY,downX,downY;private float rawX,rawY;private long walkAt;private int walkFrom,walkTo;
  private final Handler h=new Handler(Looper.getMainLooper());private final Random random=new Random();
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
- private final Runnable hold=()->{if(touching&&!dragging){saveLocation();stopSelf();}};
+ private final Runnable hold=()->{
+  if(!GesturePolicy.hold(touching,dragging,holdFired)||!attached||!screen)return;
+  holdFired=true;saveLocation();touching=false;dragging=false;pet.setBase(demo());
+  if(prefs.getBoolean("hold_opens_chatgpt",true)){openChatGPT();scheduleRoam();}
+  else stopSelf();
+ };
  private final Runnable roam=new Runnable(){public void run(){
   if(!attached||!screen||!prefs.getBoolean("roam",false))return;
   if(!touching&&prefs.getBoolean("animate",true)&&(!prefs.getBoolean("pc_status",false)||pcState==PetModel.State.IDLE)){
@@ -66,7 +71,7 @@ public final class PetOverlayService extends Service {
  private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){endWalk();applySettings();}}});
  private final BroadcastReceiver display=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   screen=Intent.ACTION_SCREEN_ON.equals(i.getAction());if(pet!=null)pet.setRenderEnabled(screen);
-  if(!screen){h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
+  if(!screen){h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{scheduleRoam();schedulePc(0);}
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
@@ -81,7 +86,7 @@ public final class PetOverlayService extends Service {
   PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   PendingIntent hide=PendingIntent.getService(this,2,new Intent(this,PetOverlayService.class).setAction(HIDE),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   startForeground(NOTICE,new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_view)
-    .setContentTitle("Pet is floating").setContentText("Tap for settings, or hold the pet to hide.").setContentIntent(open)
+    .setContentTitle("Pet is floating").setContentText("Tap for settings or select Hide pet.").setContentIntent(open)
     .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Hide pet",hide).build()).setOngoing(true).setOnlyAlertOnce(true).build());
   if(attached)return START_NOT_STICKY;
   if(!Settings.canDrawOverlays(this)||SpriteAtlas.get(this)==null){stopSelf();return START_NOT_STICKY;}
@@ -104,18 +109,19 @@ public final class PetOverlayService extends Service {
  private boolean touch(MotionEvent e){
   switch(e.getActionMasked()){
    case MotionEvent.ACTION_DOWN:
-    endWalk();touching=true;dragging=false;rawX=e.getRawX();rawY=e.getRawY();downX=layout.x;downY=layout.y;h.postDelayed(hold,ViewConfiguration.getLongPressTimeout()+200);return true;
+    endWalk();touching=true;dragging=false;holdFired=false;rawX=e.getRawX();rawY=e.getRawY();downX=layout.x;downY=layout.y;h.postDelayed(hold,ViewConfiguration.getLongPressTimeout()+200);return true;
    case MotionEvent.ACTION_MOVE:
+    if(!GesturePolicy.move(touching,holdFired))return true;
     float dx=e.getRawX()-rawX,dy=e.getRawY()-rawY;
     if(!dragging&&(Math.abs(dx)>dp(5)||Math.abs(dy)>dp(5))){dragging=true;h.removeCallbacks(hold);pet.clearTemporary();}
     if(dragging){layout.x=PetModel.clamp(downX+Math.round(dx),maxX);layout.y=PetModel.clamp(downY+Math.round(dy),maxY);
      if(Math.abs(dx)>dp(3))pet.setBase(dx>0?PetModel.State.WALK_RIGHT:PetModel.State.WALK_LEFT);move();}
     return true;
    case MotionEvent.ACTION_UP:
-    h.removeCallbacks(hold);if(touching&&!dragging)pet.play(random.nextBoolean()?PetModel.State.WAVE:PetModel.State.JUMP,1);
-    touching=false;dragging=false;saveLocation();pet.setBase(demo());scheduleRoam();return true;
+    h.removeCallbacks(hold);if(GesturePolicy.tap(touching,dragging,holdFired))pet.play(random.nextBoolean()?PetModel.State.WAVE:PetModel.State.JUMP,1);
+    touching=false;dragging=false;holdFired=false;saveLocation();pet.setBase(demo());scheduleRoam();return true;
    case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:
-    h.removeCallbacks(hold);touching=false;dragging=false;saveLocation();pet.setBase(demo());return true;
+    h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;saveLocation();pet.setBase(demo());return true;
    default:return true;
   }
  }

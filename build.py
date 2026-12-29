@@ -23,6 +23,8 @@ run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanio
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.IntegrationPolicyTest")
 run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AttentionPolicy.java",root/"test/AttentionPolicyTest.java")
 run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AttentionPolicyTest")
+run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/GesturePolicy.java",root/"test/GesturePolicyTest.java")
+run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.GesturePolicyTest")
 run(buildtools/"aapt2.exe","compile","--dir",src/"res","-o",work/"resources.zip")
 run(buildtools/"aapt2.exe","link","-I",androidjar,"--manifest",src/"AndroidManifest.xml","-o",work/"unsigned.apk",work/"resources.zip")
 run(jdk/"javac.exe","-encoding","UTF-8","-source","8","-target","8","-classpath",androidjar,"-d",classes,*list((src/"src").rglob("*.java")))
