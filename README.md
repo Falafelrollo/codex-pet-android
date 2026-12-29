@@ -21,7 +21,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 
 | Control | What it does |
 | --- | --- |
-| Tap the pet | Wave or jump |
+| Tap the pet | Wave or jump; with PC status enabled, immediately check the PC and show its current status |
 | Drag | Move it anywhere on the screen |
 | Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
 | Appearance | Adjust size, animation and gentle roaming |
@@ -80,6 +80,8 @@ flowchart LR
 Tailscale is not needed for standalone pet mode or phone-only ChatGPT notification reactions.
 
 When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
+
+A single tap on the pet while PC status is enabled checks the paired PC immediately and briefly displays the response (idle, working, waiting, ready, interrupted, or unavailable). This is a read-only status check, not a synthetic hook or a remote command.
 
 The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 

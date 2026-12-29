@@ -20,5 +20,15 @@ final class PetModel {
  static int clamp(int x,int max){return Math.max(0,Math.min(x,Math.max(0,max)));}
  static int fromRatio(float ratio,int max){if(!Float.isFinite(ratio))ratio=0;return clamp(Math.round(Math.min(1,Math.max(0,ratio))*Math.max(0,max)),max);}
  static float ratio(int value,int max){return max<=0?0:clamp(value,max)/(float)max;}
+ static String pcCheckLabel(State state){
+  if(state==null)return "PC unavailable";
+  switch(state){
+   case WORKING:return "PC connected: working";
+   case WAITING:return "PC connected: waiting for attention";
+   case WAVE:return "PC connected: ready";
+   case FAILED:return "PC connected: interrupted";
+   default:return "PC connected: idle";
+  }
+ }
  static int size(int dp){return Math.max(48,Math.min(dp,120));}
 }

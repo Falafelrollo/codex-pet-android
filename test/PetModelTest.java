@@ -7,6 +7,12 @@ public final class PetModelTest {
   check(count==57);check(PetModel.frame(PetModel.State.IDLE,0)==0);check(PetModel.frame(PetModel.State.IDLE,1680)==1);
   check(PetModel.fromRatio(.5f,100)==50);check(PetModel.fromRatio(2f,100)==100);check(PetModel.fromRatio(-1f,100)==0);check(PetModel.fromRatio(Float.NaN,100)==0);
   check(PetModel.clamp(30,0)==0);check(PetModel.size(10)==48);check(PetModel.size(160)==120);
+  check(PetModel.pcCheckLabel(null).equals("PC unavailable"));
+  check(PetModel.pcCheckLabel(PetModel.State.IDLE).equals("PC connected: idle"));
+  check(PetModel.pcCheckLabel(PetModel.State.WORKING).equals("PC connected: working"));
+  check(PetModel.pcCheckLabel(PetModel.State.WAITING).equals("PC connected: waiting for attention"));
+  check(PetModel.pcCheckLabel(PetModel.State.WAVE).equals("PC connected: ready"));
+  check(PetModel.pcCheckLabel(PetModel.State.FAILED).equals("PC connected: interrupted"));
   System.out.println("57-frame layout, timing, position and size checks passed");
  }
 }
