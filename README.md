@@ -29,7 +29,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) and pin it as a shortcut |
 | Use imported home-screen icon | Reapply a previously imported picture |
 | Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
-| Small status caption | Optional compact pill underneath the pet, showing PC status or known activity |
+| Small status caption | Optional compact pill only when there is extra information, such as Using browser or PC offline; hidden for basic animation states |
 | Animation preview | Try the available animation states manually |
 | Persistent notification | Open settings or hide the pet |
 

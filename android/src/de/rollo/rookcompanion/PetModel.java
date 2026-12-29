@@ -24,9 +24,9 @@ final class PetModel {
   if(state==null)return "PC offline";
   if(state==State.WORKING){
    if("Using browser".equals(activity)||"Using computer".equals(activity)||"Using tools".equals(activity)||"Thinking".equals(activity)||"Searching the web".equals(activity))return activity;
-   return "Working";
+   return "";
   }
-  switch(state){case WAITING:return "Waiting";case WAVE:return "Ready";case FAILED:return "Interrupted";default:return "Idle";}
+  return "";
  }
  static String pcCheckLabel(State state){
   if(state==null)return "PC unavailable";
