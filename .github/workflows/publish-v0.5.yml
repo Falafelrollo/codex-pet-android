@@ -1,0 +1,25 @@
+name: Publish Codex Pet Companion v0.5
+on:
+  push:
+    branches: [release/v0.5]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/219ebb59451a83c319322deee06bd37fb72e2421" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' 'fa91296d7c09e49e123ef074e779861e98f66ed3814d974e4ea6e10ba2b5f6bf' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":5,"versionName":"0.5","size":45604,"sha256":"fa91296d7c09e49e123ef074e779861e98f66ed3814d974e4ea6e10ba2b5f6bf"}
+          EOF
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.5 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "d7cc2f62a845a6655a399de57841f70e040c4886" --title "Codex Pet Companion v0.5" --notes "Optional waiting attention bubble opens the official ChatGPT app; approvals remain in ChatGPT. Import a private PNG, JPEG or WebP for the home-screen shortcut. Same package, signing key and pairing. No bundled sprite or personal icon artwork." --latest
