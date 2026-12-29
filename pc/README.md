@@ -6,15 +6,15 @@ Existing Rook Companion installations keep the same PC bridge, storage path, hoo
 
 ## 1. Start the bridge on Windows
 
-Install Python 3 and [Tailscale](https://tailscale.com/download). Connect your phone and PC to the same private tailnet, then copy [`status_bridge.py`](status_bridge.py) to a stable per-user application directory, such as `%LOCALAPPDATA%/RookCompanion/status`.
+Install Python 3.8+ and [Tailscale](https://tailscale.com/download). Connect your phone and PC to the same private tailnet, then copy [`status_bridge.py`](status_bridge.py) to a stable per-user application directory, such as `%LOCALAPPDATA%/RookCompanion/status`.
 
-Start it with:
+From the directory where you copied the script, start it with:
 
 ```powershell
 python status_bridge.py serve
 ```
 
-For ongoing use, create a Windows Task Scheduler task that runs at your sign-in, using your own user account and `pythonw.exe` with the full script path followed by `serve`. Set no execution time limit. Do not start the long-running bridge as a child of Codex.
+For ongoing use, create a Windows Task Scheduler task that runs at your sign-in, using your own user account and `pythonw.exe` with the full script path followed by `serve`. Set no execution time limit. Use the user's normal interactive account, not an elevated administrator account. Do not start the long-running bridge as a child of Codex.
 
 The listener binds to `127.0.0.1:8782`. If that port is in use, resolve the conflict before launching.
 
@@ -48,12 +48,78 @@ Locate `%USERPROFILE%/.codex/hooks.json`. Preserve any existing hooks or other c
 | Interrupt | Interrupted animation |
 | SessionEnd | Remove that session's current status |
 
-For each event, use the same command with the actual full paths to your Python executable and status script. This example shows **one** event in the JSON schema; repeat its handler for the other six events, merging into existing arrays as needed.
+For each event, use the same command with the actual full paths to your Python executable and status script. This is a full seven-event example for a new hooks file. If you already have hooks, merge only these handlers into your existing event arrays, without replacing the other entries.
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/path/to/python.exe' 'C:/path/to/status_bridge.py' hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
       {
         "hooks": [
           {
@@ -70,7 +136,7 @@ For each event, use the same command with the actual full paths to your Python e
 
 Replace the example paths before saving. With three-second timeouts the SessionEnd and Interrupt hooks stay within Codex's limits. Review the commands and trust the companion hooks in **Codex Settings → Hooks**; do not bypass the trust mechanism.
 
-Codex versions and task types may differ in which hooks they execute. Stop does not guarantee task success; certain failures may not cause a hook to fire.
+Codex versions and task types may differ in which hooks they execute. Stop does not guarantee task success; certain failures may not cause a hook to fire. Existing ChatGPT conversations and cloud-only tasks are not automatically observed by this PC hook setup.
 
 ## 4. Pair the phone
 
@@ -85,7 +151,23 @@ The running status bridge creates `token.json` in `%LOCALAPPDATA%/RookCompanion/
 
 Use the HTTPS hostname shown in `tailscale serve status`, including port 8443 and `/v1/status`. The example above is not a real pairing file.
 
+Or create the same file directly with PowerShell once the service is running and Tailscale Serve is configured:
+
+```powershell
+$root = Join-Path $env:LOCALAPPDATA 'RookCompanion/status'
+$dns = (tailscale status --json | ConvertFrom-Json).Self.DNSName.TrimEnd('.')
+$key = (Get-Content (Join-Path $root 'token.json') -Raw | ConvertFrom-Json).token
+$pair = Join-Path (Split-Path -Parent $root) 'Rook-PC-pairing.json'
+@{url = "https://${dns}:8443/v1/status"; token = $key} | ConvertTo-Json | Set-Content -LiteralPath $pair -Encoding ASCII
+```
+
+This writes the pairing file under your local RookCompanion directory, not into the Git repository. The token grants access only to the status endpoint. Keep it private.
+
 Transfer the file privately to the phone. Open Codex Pet Companion, tap **Import PC pairing file**, enable **Follow PC Codex status** and show the pet. Keep both devices connected to Tailscale. Never commit or publicly share the pairing file.
+
+## Verify the connection
+
+After importing the pairing file, show the pet and check that PC Codex status reads **Connected to PC**. Start a small native Codex task and watch for Working, then a completion wave. The optional Attention bubble appears for Waiting and opens ChatGPT on tap, but cannot approve requests. The status bridge is advisory and does not change Codex permission decisions. If the pet connects but always stays idle, check whether Codex actually ran the trusted hooks.
 
 ## What travels across the connection?
 
@@ -95,7 +177,7 @@ Only a version and coarse status, for example:
 {"v":1,"state":"working"}
 ```
 
-The bridge records hashed session identifiers, coarse states and timestamps locally. Expired states are ignored. The phone polls only while the overlay is enabled and the screen is on. The connection is authenticated with a unique bearer token, HTTPS and the existing private tailnet.
+The bridge records hashed session identifiers, coarse states and timestamps locally. When multiple sessions are active, Waiting takes priority, followed by Working, Interrupted and Ready. Inactive records expire: Working after two hours, Waiting after one hour, Ready and Interrupted after one minute. SessionEnd removes the relevant record immediately. The phone polls only while the overlay is enabled and the screen is on. The connection is authenticated with a unique bearer token, HTTPS and the existing private tailnet.
 
 ## Disable or uninstall
 
