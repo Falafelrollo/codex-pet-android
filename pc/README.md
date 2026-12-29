@@ -1,8 +1,12 @@
 # Optional PC status setup
 
-Codex Pet Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes coarse status by default, never transcripts or arbitrary remote commands. The separate fixed-ping endpoint is opt-in. Phone notifications do not require this setup.
+Codex Pet Companion can animate in response to lifecycle events from Codex on your own PC. The bridge exposes coarse status by default, never transcripts or arbitrary remote commands. The separate fixed-ping endpoint and signed phone-requested update channel are opt-in. Phone notifications do not require this setup.
 
 Existing Rook Companion installations keep the same PC bridge, storage path, hooks and pairing for compatibility. No migration is required.
+
+## Optional Windows tray manager
+
+Use the [Rook Companion Tray manager](tray/README.md) to install known bundled PC scripts, configure sign-in tasks, and monitor/start/stop the bridge and watcher. It preserves current pairing and does not change Tailscale or other Windows settings. The manual setup below remains supported.
 
 ## 0. Install Tailscale on both devices
 
@@ -168,7 +172,7 @@ $pair = Join-Path (Split-Path -Parent $root) 'Rook-PC-pairing.json'
 @{url = "https://${dns}:8443/v1/status"; token = $key} | ConvertTo-Json | Set-Content -LiteralPath $pair -Encoding ASCII
 ```
 
-This writes the pairing file under your local RookCompanion directory, not into the Git repository. The token grants access to the status endpoint and, only if you explicitly enable ping, the fixed-ping endpoint. Keep it private.
+This writes the pairing file under your local RookCompanion directory, not into the Git repository. The token grants access to the status endpoint and, only if you explicitly enable ping, the fixed-ping endpoint and/or signed PC update request channel. Keep it private.
 
 Transfer the file privately to the phone. Open Codex Pet Companion, tap **Import PC pairing file**, enable **Follow PC Codex status** and show the pet. Keep both devices connected to Tailscale. Never commit or publicly share the pairing file.
 
@@ -190,7 +194,7 @@ When multiple sessions are active, Waiting takes priority, followed by Working, 
 
 ## Disable or uninstall
 
-Turn off **Double-tap to ping your Dot** and **Follow PC Codex status** on the phone. Stop and remove the separate Dot watcher task (if installed) and the companion PC status bridge task. Remove only the seven companion hook handlers from your hook configuration. If either helper runs manually, stop that console too. Then disable the dedicated Serve endpoint:
+Turn off **Double-tap to ping your Dot** and **Follow PC Codex status** on the phone. Disable the optional signed phone update endpoint in the tray manager and exit the manager; remove only its own startup entry if enabled. Stop and remove the separate Dot watcher task (if installed) and the companion PC status bridge task. Remove only the seven companion hook handlers from your hook configuration. If either helper runs manually, stop that console too. Then disable the dedicated Serve endpoint:
 
 ```powershell
 tailscale serve --https=8443 off
@@ -198,7 +202,7 @@ tailscale serve --https=8443 off
 
 Do not reset all Serve configuration, because other apps may rely on it. If you no longer want the connection, forget it on the phone and delete the private token and pairing files. Delete the companion's local runtime files if no longer needed, but preserve your signing key if you build the Android app locally.
 
-To rotate a possibly exposed token, stop both the bridge and optional watcher, delete only the local token, exported pairing files and any pending ping request/result files, then restart the bridge to generate a fresh token. Recreate the pairing JSON using step 4, import it on the phone, and restart the watcher if you still want it. The bridge loads its token at startup; deleting a file without stopping the bridge does not revoke the previous token.
+To rotate a possibly exposed token, stop both the bridge and optional watcher, delete only the local token, exported pairing files and any pending ping or PC update request/result files, then restart the bridge to generate a fresh token. Recreate the pairing JSON using step 4, import it on the phone, and restart the watcher if you still want it. The bridge loads its token at startup; deleting a file without stopping the bridge does not revoke the previous token.
 
 ## Optional Dot status watcher
 
@@ -220,3 +224,7 @@ Leave the selected desktop chat open if you want live status. This is a best-eff
 ## Optional fixed double-tap ping
 
 Off by default. Enable serve --enable-ping on the existing local status bridge, run the watcher with -EnablePing (keep the adjacent dot_ping.ps1 helper), then enable **Double-tap to ping your Dot** in the paired Android app. Only one ping-enabled watcher can consume the paired user's request queue; extra ping-enabled watchers fail at startup rather than risk routing one request to multiple Dots. Status-only watchers for other Dots do not consume ping requests. A deliberate double tap submits one authenticated, empty request through the private PC connection. The watcher attempts only the fixed status-refresh message "Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only." to the exact selected open Dot chat, using Windows accessibility controls. It checks for a Dot-specific profile or exact sender/transcript marker, a uniquely identified empty composer, inactive PC input and the exact fixed text before invoking Send once. It refuses to overwrite an existing draft or send to an unknown/closed chat. It allows up to six seconds for the desktop composer to update (within the 20-second request expiry), including when the monitor is off but the PC is awake and unlocked. A locked PC or unavailable accessibility controls still cannot be used reliably. No arbitrary message, destination, URL, command, approval or chat history is accepted or sent. Requests expire after 20 seconds and are rate-limited to one per 45 seconds. Android v0.12 and newer wait up to 25 seconds to retrieve the result and retries only status reads, never the request itself. The Dot can use the local status_bridge.py dot-refresh idle|working|waiting command to publish a 15-second actual-state snapshot; it supersedes inferred Dot activity but never independent native Codex events. It should not count the refresh itself as other work or invent an approval. A reaction is enough after a verified update. If delivery cannot be confirmed, check ChatGPT before repeating; the adapter never retries an uncertain send. If you resumed using the PC during staging, it will not delete text while you are typing. Clear any leftover fixed refresh draft yourself before retrying, without discarding your own draft. This is an experimental desktop UI integration: if the layout or language changes, it fails safely rather than guessing at controls. Use the existing long press to open ChatGPT manually instead.
+
+## Optional signed phone-requested PC updates
+
+Android v0.14 adds an optional **Check PC bridge for updates** control. Install the [Windows tray manager](tray/README.md) and its bundled scripts, enable **Allow signed PC updates from paired phone**, then apply the task settings. The manager needs to stay running. The bridge's separate --enable-updates switch exposes only fixed authenticated queue requests; the manager validates the signed release channel, protects active fixed refresh requests, verifies exact script hashes, and manages the targeted stop/start with backup and health checks. The user must confirm the specific version on Android before any install request. No arbitrary URLs, commands, tray executable updates or unrelated Windows task modifications are accepted.

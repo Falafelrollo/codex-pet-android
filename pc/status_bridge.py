@@ -146,8 +146,73 @@ class PingQueue:
         elif state=="processing" and age>PING_TTL:state="unconfirmed"
         return 200,{"v":1,"state":state,"id":pid}
 
-def make_server(root=ROOT, port=8782, enable_ping=False):
-    key=token(root); pings=PingQueue(root)
+PC_UPDATE_STATES = {"processing","available","up_to_date","installed","failed","busy","unavailable","expired","unconfirmed"}
+PC_UPDATE_TTL = {"check":45,"install":120}
+PC_UPDATE_HASH = re.compile(r"[a-f0-9]{64}\Z")
+
+class PcUpdateQueue:
+    """Fixed signed-channel requests consumed by the separately running tray manager."""
+    def __init__(self,root):
+        self.root=root;self.request_file=root/"pc-update-request.json";self.result_file=root/"pc-update-result.json";self.lock=threading.Lock()
+    def read(self,p):
+        try:
+            if p.stat().st_size>1024:return {}
+            d=json.loads(p.read_text(encoding="utf-8-sig"))
+            return d if isinstance(d,dict) else {}
+        except (OSError,ValueError,TypeError):return {}
+    def manager_alive(self,now):
+        marker=self.read(self.root/"pc-update-manager.json")
+        try:return marker.get("v")==1 and 0<=now-float(marker["time"])<=20
+        except (KeyError,ValueError,TypeError):return False
+    def submit(self,kind,confirmed=None,now=None):
+        now=time.time() if now is None else now
+        with self.lock:
+            old=self.read(self.request_file);result=self.read(self.result_file)
+            try:
+                age=now-float(old["time"])
+                if 0<=age<=PC_UPDATE_TTL[old["kind"]] and (old.get("id")!=result.get("id") or result.get("state")=="processing"):
+                    return 429,{"v":1,"state":"busy"}
+            except (KeyError,ValueError,TypeError):pass
+            if not self.manager_alive(now):return 503,{"v":1,"state":"manager_offline"}
+            request={"id":secrets.token_urlsafe(16),"kind":kind,"time":now}
+            if kind=="install":
+                if confirmed is None:return 400,{"v":1,"state":"invalid"}
+                check_id,version,digest=confirmed
+                try:
+                    valid=(old.get("id")==check_id and old.get("kind")=="check" and result.get("id")==check_id and
+                           result.get("state")=="available" and 0<=now-float(result["time"])<=300 and
+                           type(result.get("version")) is int and result["version"]==version and result.get("manifestSha256")==digest)
+                except (KeyError,ValueError,TypeError):valid=False
+                if not valid:return 409,{"v":1,"state":"unconfirmed"}
+                request.update({"version":version,"manifestSha256":digest})
+            elif kind!="check":return 400,{"v":1,"state":"invalid"}
+            atomic(self.request_file,request)
+            return 202,{"v":1,"state":"queued","id":request["id"]}
+    def get(self,pid,now=None):
+        now=time.time() if now is None else now
+        if not PING_ID.fullmatch(pid):return 404,{"v":1,"state":"not_found"}
+        req=self.read(self.request_file)
+        if req.get("id")!=pid:return 404,{"v":1,"state":"not_found"}
+        try:age=now-float(req["time"]);ttl=PC_UPDATE_TTL[req["kind"]]
+        except (KeyError,ValueError,TypeError):return 404,{"v":1,"state":"not_found"}
+        if age<0 or age>300:return 410,{"v":1,"state":"expired"}
+        result=self.read(self.result_file)
+        state=result.get("state") if result.get("id")==pid else None
+        if state not in PC_UPDATE_STATES:state="queued" if age<=ttl else "expired"
+        elif state=="processing" and age>ttl+30:state="unconfirmed"
+        out={"v":1,"state":state,"id":pid}
+        if state=="available":
+            version=result.get("version");digest=result.get("manifestSha256")
+            if type(version) is not int or not 1<=version<=1000000 or not isinstance(digest,str) or not PC_UPDATE_HASH.fullmatch(digest):
+                out["state"]="unconfirmed"
+            else:out.update({"version":version,"manifestSha256":digest})
+        elif state in {"up_to_date","installed"}:
+            version=result.get("version")
+            if type(version) is int and 0<=version<=1000000:out["version"]=version
+        return 200,out
+
+def make_server(root=ROOT, port=8782, enable_ping=False,enable_updates=False):
+    key=token(root); pings=PingQueue(root);updates=PcUpdateQueue(root)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def authorized(self):
@@ -158,22 +223,35 @@ def make_server(root=ROOT, port=8782, enable_ping=False):
             self.send_response(code);self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body)
         def do_GET(self):
-            if self.path!="/v1/status" and not (enable_ping and self.path.startswith("/v1/ping/")):
+            if self.path!="/v1/status" and not (enable_ping and self.path.startswith("/v1/ping/")) and not (enable_updates and self.path.startswith("/v1/pc-update/")):
                 self.send_error(404);return
             if not self.authorized():self.send_error(401);return
             if self.path=="/v1/status":self.send_json(200,status(root))
-            else:
+            elif self.path.startswith("/v1/ping/"):
                 code,value=pings.get(self.path[len("/v1/ping/"):]);self.send_json(code,value)
+            else:
+                code,value=updates.get(self.path[len("/v1/pc-update/"):]);self.send_json(code,value)
         def do_POST(self):
-            if not enable_ping or self.path!="/v1/ping":self.send_error(404);return
+            if enable_ping and self.path=="/v1/ping":kind="ping"
+            elif enable_updates and self.path=="/v1/pc-update/check":kind="check"
+            elif enable_updates and self.path.startswith("/v1/pc-update/install/"):kind="install"
+            else:self.send_error(404);return
             if not self.authorized():self.send_error(401);return
-            # Empty request only. Never accept a prompt, target, URL or arbitrary JSON.
+            # Empty requests. Installation is bound to the exact signed manifest
+            # returned by a preceding check, not an arbitrary URL or command.
             if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length","0")!="0":self.send_error(400);return
-            code,value=pings.submit();self.send_json(code,value)
+            if kind=="ping":code,value=pings.submit()
+            elif kind=="check":code,value=updates.submit("check")
+            else:
+                parts=self.path[len("/v1/pc-update/install/"):].split("/")
+                if len(parts)!=3 or not PING_ID.fullmatch(parts[0]) or not re.fullmatch(r"[1-9][0-9]{0,6}",parts[1]) or not PC_UPDATE_HASH.fullmatch(parts[2]) or int(parts[1])>1000000:
+                    self.send_error(400);return
+                code,value=updates.submit("install",(parts[0],int(parts[1]),parts[2]))
+            self.send_json(code,value)
     return ThreadingHTTPServer(("127.0.0.1",port),Handler)
 
-def serve(root=ROOT, port=8782, enable_ping=False):
-    make_server(root,port,enable_ping).serve_forever()
+def serve(root=ROOT, port=8782, enable_ping=False,enable_updates=False):
+    make_server(root,port,enable_ping,enable_updates).serve_forever()
 
 if __name__=="__main__":
     if len(sys.argv)==2 and sys.argv[1]=="hook":
@@ -181,8 +259,8 @@ if __name__=="__main__":
             raw=sys.stdin.buffer.read(2*1024*1024+1)
             if len(raw)<=2*1024*1024: record(json.loads(raw))
         except Exception: pass  # Status is advisory: never block Codex.
-    elif len(sys.argv)==2 and sys.argv[1]=="serve": serve()
-    elif sys.argv[1:]==["serve","--enable-ping"]: serve(enable_ping=True)
+    elif len(sys.argv)>=2 and sys.argv[1]=="serve" and len(set(sys.argv[2:]))==len(sys.argv[2:]) and set(sys.argv[2:])<={"--enable-ping","--enable-updates"}:
+        serve(enable_ping="--enable-ping" in sys.argv[2:],enable_updates="--enable-updates" in sys.argv[2:])
     elif len(sys.argv)==3 and sys.argv[1]=="dot-refresh":
         dot_refresh(sys.argv[2]);print("dot-refresh:",sys.argv[2])
-    else: raise SystemExit("Use hook, serve [--enable-ping], or dot-refresh idle|working|waiting")
+    else: raise SystemExit("Use hook, serve [--enable-ping] [--enable-updates], or dot-refresh idle|working|waiting")

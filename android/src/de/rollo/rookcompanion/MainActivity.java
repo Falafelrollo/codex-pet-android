@@ -15,8 +15,8 @@ public final class MainActivity extends Activity {
  private final int BG=0xff0e1424,PANEL=0xff1a2540,ACCENT=0xff8daaff,FG=0xffe6edff,MUTED=0xffa6b5d3;
  private SharedPreferences prefs;private LinearLayout root;private TextView status,sizeText;private Button show,hide,importButton;private PetView preview;
  private boolean importing,resumed,pairingImport;private TextView notificationStatus,pcStatus;
- private Button updateButton,pairButton,forgetButton;private Switch notificationToggle,holdAction,switchBack;private TextView switchStatus;private Button usageAccess;
- private AlertDialog updateDialog;private final Runnable updateListener=this::refreshUpdates;
+ private Button updateButton,pcUpdateButton,pairButton,forgetButton;private Switch notificationToggle,holdAction,switchBack;private TextView switchStatus;private Button usageAccess;
+ private AlertDialog updateDialog,pcUpdateDialog;private final Runnable updateListener=this::refreshUpdates,pcUpdateListener=this::refreshPcUpdates;
  private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final Runnable tick=new Runnable(){public void run(){if(resumed){refresh();h.postDelayed(this,700);}}};
  private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
@@ -86,6 +86,13 @@ public final class MainActivity extends Activity {
   pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);
   pairButton=button("Import PC pairing file",false);add(pc,pairButton,48,8);pairButton.setOnClickListener(v->{if(pairingImport)return;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,6);});
   forgetButton=button("Forget PC connection",false);add(pc,forgetButton,48,8);forgetButton.setOnClickListener(v->{if(pairingImport)return;prefs.edit().remove("pc_url").remove("pc_token").putBoolean("pc_status",false).apply();pcToggle.setChecked(false);refresh();});
+  pcUpdateButton=button("Check PC bridge for updates",false);add(pc,pcUpdateButton,48,8);
+  add(pc,text("Requires the Windows tray manager with signed phone updates enabled. Check first, then confirm installation. Only the Rook PC scripts restart.",12,MUTED,false),-2,4);
+  pcUpdateButton.setOnClickListener(v->{
+   String url=prefs.getString("pc_url",""),token=prefs.getString("pc_token","");
+   if(!PcStatusClient.valid(url,token)){Toast.makeText(this,"Pair with PC first",Toast.LENGTH_SHORT).show();return;}
+   PcUpdateCoordinator.check(url,token);
+  });
   add(root,pc,-2,18);
   LinearLayout updates=card();add(updates,text("App updates",18,FG,true),-2,0);
   try{add(updates,text("Installed: v"+getPackageManager().getPackageInfo(getPackageName(),0).versionName,13,MUTED,false),-2,5);}catch(Exception ignored){}
@@ -94,6 +101,34 @@ public final class MainActivity extends Activity {
   add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used for GitHub updates and the optional private PC status connection. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
  }
  private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. The companion immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
+ private void refreshPcUpdates(){
+  if(!resumed||isDestroyed()||pcUpdateButton==null)return;
+  UpdateSession<PcUpdateClient.Offer> session=PcUpdateCoordinator.session;
+  UpdateSession.Phase phase=session.phase();
+  pcUpdateButton.setEnabled(!session.busy());
+  pcUpdateButton.setText(phase==UpdateSession.Phase.CHECKING?"Checking PC update channel...":phase==UpdateSession.Phase.DOWNLOADING?"Updating PC bridge...":"Check PC bridge for updates");
+  if(pcUpdateDialog!=null)return;
+  AlertDialog.Builder builder;
+  switch(phase){
+   case AVAILABLE:
+    PcUpdateClient.Offer offer=session.release();
+    if(!offer.matches(prefs.getString("pc_url",""),prefs.getString("pc_token",""))){PcUpdateCoordinator.clear();return;}
+    builder=new AlertDialog.Builder(this).setTitle("Signed PC bridge update v"+offer.version)
+     .setMessage("Install this verified PC script bundle? The Windows tray manager briefly restarts only the Rook helpers and keeps your pairing. Keep the PC awake. Active refresh requests are protected.")
+     .setNegativeButton("Later",(d,w)->PcUpdateCoordinator.clear()).setPositiveButton("Install PC update",(d,w)->{
+      if(offer.matches(prefs.getString("pc_url",""),prefs.getString("pc_token","")))PcUpdateCoordinator.install(offer);else PcUpdateCoordinator.clear();
+     });break;
+   case UP_TO_DATE:
+    builder=new AlertDialog.Builder(this).setTitle("PC bridge is up to date").setMessage("Installed PC version: "+PcUpdateCoordinator.reportedVersion).setPositiveButton("Done",(d,w)->PcUpdateCoordinator.clear());break;
+   case READY:
+    builder=new AlertDialog.Builder(this).setTitle("PC update installed").setMessage("Verified PC version "+PcUpdateCoordinator.reportedVersion+". Pairing was retained.").setPositiveButton("Done",(d,w)->PcUpdateCoordinator.clear());break;
+   case FAILED:
+    builder=new AlertDialog.Builder(this).setTitle("PC update not completed").setMessage(session.error()).setPositiveButton("Done",(d,w)->PcUpdateCoordinator.clear());break;
+   default:return;
+  }
+  pcUpdateDialog=builder.create();pcUpdateDialog.setOnCancelListener(d->PcUpdateCoordinator.clear());
+  pcUpdateDialog.setOnDismissListener(d->{if(pcUpdateDialog==d){pcUpdateDialog=null;refreshPcUpdates();}});pcUpdateDialog.show();
+ }
  private void checkUpdate(){UpdateCoordinator.check(this);}
  private void refreshUpdates(){
   if(!resumed||isDestroyed()||updateButton==null)return;
@@ -196,11 +231,12 @@ public final class MainActivity extends Activity {
   if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");
   show.setAlpha(show.isEnabled()?1f:.5f);hide.setAlpha(hide.isEnabled()?1f:.5f);
  }
- @Override protected void onResume(){super.onResume();resumed=true;refresh();h.post(tick);UpdateCoordinator.listen(updateListener);}
+ @Override protected void onResume(){super.onResume();resumed=true;refresh();h.post(tick);UpdateCoordinator.listen(updateListener);PcUpdateCoordinator.listen(pcUpdateListener);}
  @Override protected void onPause(){
-  resumed=false;UpdateCoordinator.unlisten(updateListener);
+  resumed=false;UpdateCoordinator.unlisten(updateListener);PcUpdateCoordinator.unlisten(pcUpdateListener);
   if(updateDialog!=null){AlertDialog dialog=updateDialog;updateDialog=null;dialog.dismiss();}
+  if(pcUpdateDialog!=null){AlertDialog dialog=pcUpdateDialog;pcUpdateDialog=null;dialog.dismiss();}
   h.removeCallbacks(tick);super.onPause();
  }
- @Override protected void onDestroy(){UpdateCoordinator.unlisten(updateListener);h.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){UpdateCoordinator.unlisten(updateListener);PcUpdateCoordinator.unlisten(pcUpdateListener);h.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
 }

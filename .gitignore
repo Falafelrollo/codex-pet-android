@@ -18,3 +18,7 @@ events/
 dot-events/
 *.tmp
 .env
+pc-update-request.json
+pc-update-result.json
+pc-release.json
+pc-update-manager.json

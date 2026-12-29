@@ -23,3 +23,6 @@ jobs:
       - name: PowerShell mocked composer and consumer-lock tests
         shell: powershell
         run: .\pc\test_dot_ping.ps1
+      - name: Windows tray policy and rollback tests
+        shell: powershell
+        run: .\pc\tray\Build.ps1 -TestsOnly

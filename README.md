@@ -74,7 +74,7 @@ flowchart LR
 
 1. Install Tailscale on [Windows](https://tailscale.com/download/windows) **and on your Android phone** ([Android download](https://tailscale.com/download/android)).
 2. Sign in on both devices with the same Tailscale account and connect to the same private tailnet. Accept the Android VPN permission request, and leave Tailscale connected while using PC status.
-3. Set up the [PC status bridge](pc/README.md) on Windows.
+3. Set up the [PC status bridge](pc/README.md) on Windows, optionally using the [Windows tray manager](pc/tray/README.md).
 4. Review and trust the companion lifecycle hooks in **Codex Settings → Hooks**.
 5. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
 6. Enable **Follow PC Codex status** and show the pet. The PC must be online and reachable through Tailscale.
@@ -96,6 +96,10 @@ The bridge sends coarse status and optional short activity descriptions. Detaile
 Open Codex Pet Companion and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, the app verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
 
 Existing installs from the earlier Rook Companion releases can update in place. Both APK names in older releases are kept compatible; the `Rook-Companion.apk` asset is an identical compatibility alias. Download `Codex-Pet-Companion.apk` for a new installation. Your imported sprite, custom shortcut image, settings and pairing are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
+
+### Optional PC updates
+
+Android v0.14 and newer offer **Check PC bridge for updates** when paired. Install the [Windows tray manager](pc/tray/README.md), explicitly enable phone-requested signed PC updates, and keep the tray manager running. The phone asks before installing a specific verified version; the PC manager updates only the paired Rook bridge/watcher scripts, not the tray executable or unrelated apps. See the [security and update details](pc/tray/README.md#signed-pc-script-updates-from-the-android-app).
 
 ## Sprite sheets
 
