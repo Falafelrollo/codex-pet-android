@@ -4,9 +4,16 @@ Codex Pet Companion can animate in response to lifecycle events from Codex on yo
 
 Existing Rook Companion installations keep the same PC bridge, storage path, hooks and pairing for compatibility. No migration is required.
 
+## 0. Install Tailscale on both devices
+
+- PC: [Tailscale for Windows](https://tailscale.com/download/windows).
+- Phone: [Tailscale for Android](https://tailscale.com/download/android). Open the app and accept its VPN setup prompt.
+
+Sign in with the same Tailscale account on both devices. Make sure both appear in your private tailnet and leave Tailscale connected on the phone for PC status. See the [Tailscale Android setup guide](https://tailscale.com/docs/install/android) if you need help. Phone-only notification reactions do not require Tailscale.
+
 ## 1. Start the bridge on Windows
 
-Install Python 3.8+ and [Tailscale](https://tailscale.com/download). Connect your phone and PC to the same private tailnet, then copy [`status_bridge.py`](status_bridge.py) to a stable per-user application directory, such as `%LOCALAPPDATA%/RookCompanion/status`.
+Install Python 3.8+ on your PC. With Tailscale installed and connected on both devices, copy [`status_bridge.py`](status_bridge.py) to a stable per-user application directory, such as `%LOCALAPPDATA%/RookCompanion/status`.
 
 From the directory where you copied the script, start it with:
 
