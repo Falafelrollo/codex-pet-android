@@ -29,6 +29,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) and pin it as a shortcut |
 | Use imported home-screen icon | Reapply a previously imported picture |
 | Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
+| Small status caption | Optional compact pill underneath the pet, showing PC status or known activity |
 | Animation preview | Try the available animation states manually |
 | Persistent notification | Open settings or hide the pet |
 
@@ -82,6 +83,8 @@ Tailscale is not needed for standalone pet mode or phone-only ChatGPT notificati
 When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
 
 A single tap on the pet while PC status is enabled checks the paired PC immediately and briefly displays the response (idle, working, waiting, ready, interrupted, or unavailable). This is a read-only status check, not a synthetic hook or a remote command.
+
+The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. It never reads message bodies or sends prompts; it forwards allowlisted generic activity labels only. The optional small caption can show a label such as Using browser. Native Codex approvals remain the only verified Waiting source.
 
 The bridge sends only a coarse status. It cannot read conversations, execute commands remotely or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 

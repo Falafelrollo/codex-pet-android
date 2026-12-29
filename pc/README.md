@@ -195,3 +195,17 @@ tailscale serve --https=8443 off
 ```
 
 Do not reset all Serve configuration, because other apps may rely on it. If you no longer want the connection, forget it on the phone and delete the private token and pairing files.
+
+## Optional Dot status watcher
+
+This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. It never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
+
+Use the updated `status_bridge.py` (it retains the existing pairing token), then run the watcher from PowerShell as your normal logged-in Windows user:
+
+```powershell
+.\dot_status_watcher.ps1 -DotName "Rook"
+```
+
+Replace Rook with the exact displayed name of your own Dot. Stop the console with Ctrl+C. For a finite read-only check, add `-ProbeOnly -DurationSeconds 20`. The bridge expires watcher records after ten seconds even if the watcher exits unexpectedly. Other Codex sessions and their genuine approval hooks remain independent. No Android setting or new network port is necessary; the optional **Small status caption** uses the existing paired connection. Enable or turn it off in the phone app's PC settings.
+
+Leave the selected desktop chat open if you want live status. This is a best-effort UI integration rather than an official Dot event API; it cannot track a closed Dot chat or reliably identify every kind of pending approval.

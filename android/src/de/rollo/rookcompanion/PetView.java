@@ -2,10 +2,27 @@ package de.rollo.rookcompanion;
 import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.View;
 final class PetView extends View {
  private Bitmap atlas;
- private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG),pillPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final TextPaint labelPaint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
+ private String caption="";
+ private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ static int captionHeight(Context c){return Math.round(21*c.getResources().getDisplayMetrics().density);}
+ void setCaption(String value){String v=value==null?"":value;if(!caption.equals(v)){caption=v;setContentDescription(v.isEmpty()?"Animated companion pet":"Animated companion pet, "+v);invalidate();}}
+ private void drawCaption(Canvas c,float top){
+  if(caption.isEmpty())return;
+  labelPaint.setTextSize(Math.min(dp(12),10.5f*getResources().getDisplayMetrics().scaledDensity));labelPaint.setTypeface(Typeface.DEFAULT);labelPaint.setColor(0xffe6edff);
+  String text=TextUtils.ellipsize(caption,labelPaint,Math.max(1,getWidth()-dp(14)),TextUtils.TruncateAt.END).toString();
+  float width=Math.min(getWidth(),labelPaint.measureText(text)+dp(12)),left=(getWidth()-width)/2f;
+  float y=top+dp(1),height=dp(18);
+  pillPaint.setColor(0xea20242c);c.drawRoundRect(left,y,left+width,y+height,dp(9),dp(9),pillPaint);
+  labelPaint.setTextAlign(Paint.Align.CENTER);Paint.FontMetrics fm=labelPaint.getFontMetrics();
+  c.drawText(text,getWidth()/2f,y+height/2f-(fm.ascent+fm.descent)/2f,labelPaint);
+ }
  private final Rect src=new Rect();private final RectF dst=new RectF();
  private PetModel.State base=PetModel.State.IDLE,temporary;private long baseAt=SystemClock.uptimeMillis(),tempAt,tempEnd;
  private boolean animate=true,enabled=true;
@@ -22,9 +39,10 @@ final class PetView extends View {
   PetModel.State state=temporary==null?base:temporary;long clock=temporary==null?baseAt:tempAt;
   int i=animate?PetModel.frame(state,now-clock):0;
   src.set(i*PetModel.CELL_W,state.row*PetModel.CELL_H,(i+1)*PetModel.CELL_W,(state.row+1)*PetModel.CELL_H);
-  float scale=Math.min(getWidth()/(float)PetModel.CELL_W,getHeight()/(float)PetModel.CELL_H);
-  float w=scale*PetModel.CELL_W,h=scale*PetModel.CELL_H;dst.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
-  paint.setFilterBitmap(false);c.drawBitmap(atlas,src,dst,paint);
+  float spriteHeight=Math.max(1,getHeight()-(caption.isEmpty()?0:captionHeight(getContext())));
+  float scale=Math.min(getWidth()/(float)PetModel.CELL_W,spriteHeight/(float)PetModel.CELL_H);
+  float w=scale*PetModel.CELL_W,h=scale*PetModel.CELL_H;dst.set((getWidth()-w)/2,(spriteHeight-h)/2,(getWidth()+w)/2,(spriteHeight+h)/2);
+  paint.setFilterBitmap(false);c.drawBitmap(atlas,src,dst,paint);drawCaption(c,spriteHeight);
   if(enabled&&animate&&isShown()&&getWindowVisibility()==VISIBLE)postInvalidateDelayed(state==PetModel.State.IDLE?100:64);
  }
  @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);if(v==VISIBLE)invalidate();}

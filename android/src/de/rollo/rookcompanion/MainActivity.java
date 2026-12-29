@@ -75,6 +75,7 @@ public final class MainActivity extends Activity {
   LinearLayout pc=card();add(pc,text("PC Codex status",18,FG,true),-2,0);
   add(pc,text("Optional private Tailscale connection. Receives only a short status, never chat texts or commands.",13,MUTED,false),-2,5);
   Switch pcToggle=toggle("Follow PC Codex status","pc_status",false);add(pc,pcToggle,48,3);
+  Switch caption=toggle("Small status caption","status_caption",true);add(pc,caption,48,3);
   Switch attention=toggle("Attention bubble","attention_bubble",true);add(pc,attention,48,3);
   add(pc,text("When the PC reports Waiting, tap the bubble to open ChatGPT. Approvals stay in ChatGPT.",12,MUTED,false),-2,4);
   pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);

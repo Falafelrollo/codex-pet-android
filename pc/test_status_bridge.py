@@ -17,4 +17,15 @@ class StatusTest(unittest.TestCase):
    for f in (root/"events").glob("*.json"):
     self.assertNotIn("PRIVATE",f.read_text());self.assertNotIn("secret",f.name)
    self.assertEqual(token(root),token(root))
+ def test_dot_activity(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d); folder=root/"dot-events";folder.mkdir(); p=folder/("a"*64+".json")
+   p.write_text(json.dumps({"activity":"Using browser","time":100}))
+   self.assertEqual(status(root,101),{"v":1,"state":"working","activity":"Using browser"})
+   self.assertEqual(status(root,111),{"v":1,"state":"idle"})
+   record({"session_id":"native","hook_event_name":"PermissionRequest"},root,101)
+   self.assertEqual(status(root,102),{"v":1,"state":"waiting"})
+   record({"session_id":"native","hook_event_name":"SessionEnd"},root,102)
+   p.write_text(json.dumps({"activity":"PRIVATE","time":103}))
+   self.assertEqual(status(root,104),{"v":1,"state":"idle"})
 if __name__=="__main__":unittest.main()

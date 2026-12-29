@@ -13,6 +13,11 @@ public final class PetModelTest {
   check(PetModel.pcCheckLabel(PetModel.State.WAITING).equals("PC connected: waiting for attention"));
   check(PetModel.pcCheckLabel(PetModel.State.WAVE).equals("PC connected: ready"));
   check(PetModel.pcCheckLabel(PetModel.State.FAILED).equals("PC connected: interrupted"));
+  check(PetModel.statusCaption(PetModel.State.WORKING,"Using browser").equals("Using browser"));
+  check(PetModel.statusCaption(PetModel.State.WORKING,"PRIVATE conversation text").equals("Working"));
+  check(PetModel.statusCaption(PetModel.State.IDLE,"Using browser").equals("Idle"));
+  check(PetModel.statusCaption(PetModel.State.WAITING,"").equals("Waiting"));
+  check(PetModel.statusCaption(null,"Using browser").equals("PC offline"));
   System.out.println("57-frame layout, timing, position and size checks passed");
  }
 }

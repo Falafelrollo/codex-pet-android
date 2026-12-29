@@ -8,6 +8,8 @@ EVENTS = {"UserPromptSubmit":"working", "PreToolUse":"working", "PostToolUse":"w
           "PermissionRequest":"waiting", "Stop":"ready", "Interrupt":"interrupted", "SessionEnd":"idle"}
 MAX_AGE = {"working":7200, "waiting":3600, "ready":60, "interrupted":60, "idle":0}
 RANK = {"waiting":4, "working":3, "interrupted":2, "ready":1}
+DOT_ACTIVITY = {"Using browser","Using computer","Using tools","Thinking","Searching the web","Working"}
+DOT_LEASE_SECONDS = 10
 
 def atomic(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +44,22 @@ def status(root=ROOT, now=None):
             if (RANK[state],float(d["time"]))>(RANK.get(best,0),best_time):
                 best,best_time=state,float(d["time"])
         except (OSError,ValueError,TypeError,KeyError): pass
-    return {"v":1,"state":best}
+    activity = None
+    # Separate short-lived records from the optional, read-only desktop watcher.
+    # Unknown or stale activity is ignored; the native waiting hook retains priority.
+    for p in (root/"dot-events").glob("*.json"):
+        if not re.fullmatch(r"[a-f0-9]{64}\.json", p.name): continue
+        try:
+            if p.stat().st_size>256: continue
+            d=json.loads(p.read_text(encoding="utf-8-sig"))
+            label=d["activity"]; observed=float(d["time"]); age=now-observed
+            if label not in DOT_ACTIVITY or not 0<=age<=DOT_LEASE_SECONDS: continue
+            if (RANK["working"],observed)>(RANK.get(best,0),best_time):
+                best,best_time,activity="working",observed,label
+        except (OSError,ValueError,TypeError,KeyError): pass
+    result={"v":1,"state":best}
+    if activity is not None: result["activity"]=activity
+    return result
 
 def token(root=ROOT):
     root.mkdir(parents=True,exist_ok=True)
