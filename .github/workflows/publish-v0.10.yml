@@ -1,0 +1,23 @@
+name: Publish v0.10
+on:
+  push:
+    branches: [release/v0.10]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/89dc290e2733a3869dcc43a29b1fbf69524b18d3" --jq .content | base64 -d > Codex-Pet-Companion.apk
+          printf '%s  %s\n' 'db5a60a24a5bd773a5303ed66b6a46a91f9fd7d2303e7672bb3b3dd0220cc694' 'Codex-Pet-Companion.apk' | sha256sum -c -
+          test "$(wc -c < Codex-Pet-Companion.apk)" -eq 58015
+          cp Codex-Pet-Companion.apk Rook-Companion.apk
+          cat > update.json <<'EOF'
+          {"versionCode":10,"versionName":"0.10","size":58015,"sha256":"db5a60a24a5bd773a5303ed66b6a46a91f9fd7d2303e7672bb3b3dd0220cc694"}
+          EOF
+          gh release create v0.10 Codex-Pet-Companion.apk Rook-Companion.apk update.json --repo "$GITHUB_REPOSITORY" --target "753fbd61b16037598bbdad70143d077568a9437d" --title "Codex Pet Companion v0.10" --notes "Small supplemental captions only: basic animations do not show redundant labels. The opt-in desktop watcher can forward the short visible activity description, filtering links, paths, email-like strings and token-like strings; only the selected Dot status header is observed. No chat messages or screenshots. Long descriptions are ellipsized, and the overlay shrinks when there is no caption. Update PC bridge and watcher for detailed captions. Five Android test programs and both Python bridge tests passed." --latest
