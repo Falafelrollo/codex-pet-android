@@ -1,0 +1,25 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  policy-and-bridge-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      # v4.2.2, pinned; checkout only. No signing keys, repository secrets, or publishing.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Java policy tests
+        shell: powershell
+        run: python -B test/run_java_tests.py
+      - name: Python bridge tests
+        shell: powershell
+        run: python -B -m unittest discover -s pc -p test_status_bridge.py
+      - name: PowerShell mocked composer and consumer-lock tests
+        shell: powershell
+        run: .\pc\test_dot_ping.ps1

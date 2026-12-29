@@ -168,7 +168,7 @@ $pair = Join-Path (Split-Path -Parent $root) 'Rook-PC-pairing.json'
 @{url = "https://${dns}:8443/v1/status"; token = $key} | ConvertTo-Json | Set-Content -LiteralPath $pair -Encoding ASCII
 ```
 
-This writes the pairing file under your local RookCompanion directory, not into the Git repository. The token grants access only to the status endpoint. Keep it private.
+This writes the pairing file under your local RookCompanion directory, not into the Git repository. The token grants access to the status endpoint and, only if you explicitly enable ping, the fixed-ping endpoint. Keep it private.
 
 Transfer the file privately to the phone. Open Codex Pet Companion, tap **Import PC pairing file**, enable **Follow PC Codex status** and show the pet. Keep both devices connected to Tailscale. Never commit or publicly share the pairing file.
 
@@ -178,29 +178,33 @@ After importing the pairing file, show the pet and check that PC Codex status re
 
 ## What travels across the connection?
 
-Only a version and coarse status, for example:
+By default, the bridge returns only a version and coarse status, for example:
 
 ```json
 {"v":1,"state":"working"}
 ```
 
-The bridge records hashed session identifiers, coarse states and timestamps locally. When multiple sessions are active, Waiting takes priority, followed by Working, Interrupted and Ready. Inactive records expire: Working after two hours, Waiting after one hour, Ready and Interrupted after one minute. SessionEnd removes the relevant record immediately. The phone polls only while the overlay is enabled and the screen is on. The connection is authenticated with a unique bearer token, HTTPS and the existing private tailnet.
+The bridge records hashed session identifiers, coarse states and timestamps locally. If the optional Dot watcher is enabled, it can also return an allowlisted generic activity label. With the separately opted-in detail option it can send a short visible activity description; the filters do not guarantee that the caption contains no private information. Leave details disabled for status-only privacy. With optional ping enabled, the bridge also accepts the authenticated empty ping request and returns its request ID and result; it never accepts arbitrary prompt text.
+
+When multiple sessions are active, Waiting takes priority, followed by Working, Interrupted and Ready. Inactive records expire: Working after two hours, Waiting after one hour, Ready and Interrupted after one minute. SessionEnd removes the relevant record immediately. The phone polls only while the overlay is enabled and the screen is on. The connection is authenticated with a unique bearer token, HTTPS and the existing private tailnet.
 
 ## Disable or uninstall
 
-Turn off **Follow PC Codex status** on the phone. Stop and remove the companion scheduled task and remove only the seven companion hook handlers from your hook configuration. Then disable the dedicated Serve endpoint:
+Turn off **Double-tap to ping your Dot** and **Follow PC Codex status** on the phone. Stop and remove the separate Dot watcher task (if installed) and the companion PC status bridge task. Remove only the seven companion hook handlers from your hook configuration. If either helper runs manually, stop that console too. Then disable the dedicated Serve endpoint:
 
 ```powershell
 tailscale serve --https=8443 off
 ```
 
-Do not reset all Serve configuration, because other apps may rely on it. If you no longer want the connection, forget it on the phone and delete the private token and pairing files.
+Do not reset all Serve configuration, because other apps may rely on it. If you no longer want the connection, forget it on the phone and delete the private token and pairing files. Delete the companion's local runtime files if no longer needed, but preserve your signing key if you build the Android app locally.
+
+To rotate a possibly exposed token, stop both the bridge and optional watcher, delete only the local token, exported pairing files and any pending ping request/result files, then restart the bridge to generate a fresh token. Recreate the pairing JSON using step 4, import it on the phone, and restart the watcher if you still want it. The bridge loads its token at startup; deleting a file without stopping the bridge does not revoke the previous token.
 
 ## Optional Dot status watcher
 
 This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published by default. Add `-IncludeDetails` to optionally forward the short visible activity caption from the same header; links, email-like strings, paths and token-like strings are discarded. No message bodies are read or stored. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. In status-only mode it never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
 
-Use the updated `status_bridge.py` (it retains the existing pairing token), then run the watcher from PowerShell as your normal logged-in Windows user:
+Use the updated `status_bridge.py` (it retains the existing pairing token). Copy `dot_status_watcher.ps1` and `dot_ping.ps1` beside it, then run the watcher from PowerShell as your normal logged-in Windows user:
 
 ```powershell
 .\dot_status_watcher.ps1 -DotName "Rook"
@@ -208,9 +212,11 @@ Use the updated `status_bridge.py` (it retains the existing pairing token), then
 
 Replace Rook with the exact displayed name of your own Dot. Stop the console with Ctrl+C. For a finite read-only check, add `-ProbeOnly -DurationSeconds 20`. The bridge expires watcher records after ten seconds even if the watcher exits unexpectedly. Other Codex sessions and their genuine approval hooks remain independent. No Android setting or new network port is necessary; the optional **Small status caption** uses the existing paired connection. Enable or turn it off in the phone app's PC settings.
 
+For automatic startup, use a separate Windows Task Scheduler task triggered at your sign-in, running PowerShell with the full watcher script path and your chosen `-DotName` (plus optional switches). Run only under your normal interactive account, without an execution time limit. Do not start it as an elevated administrator or run it while no user is logged in. Restart the helper after a script update; an older running process cannot pick up the new code.
+
 Leave the selected desktop chat open if you want live status. This is a best-effort UI integration rather than an official Dot event API; it cannot track a closed Dot chat or reliably identify every kind of pending approval.
 
 
 ## Optional fixed double-tap ping
 
-Off by default. Enable serve --enable-ping on the existing local status bridge, run the watcher with -EnablePing (keep the adjacent dot_ping.ps1 helper), then enable **Double-tap to ping your Dot** in the paired Android app. A deliberate double tap submits one authenticated, empty request through the private PC connection. The watcher attempts only the fixed status-refresh message "Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only." to the exact selected open Dot chat, using Windows accessibility controls. It checks for a Dot-specific profile or exact sender/transcript marker, a uniquely identified empty composer, inactive PC input and the exact fixed text before invoking Send once. It refuses to overwrite an existing draft or send to an unknown/closed chat. It allows up to six seconds for the desktop composer to update (within the 20-second request expiry), including when the monitor is off but the PC is awake and unlocked. A locked PC or unavailable accessibility controls still cannot be used reliably. No arbitrary message, destination, URL, command, approval or chat history is accepted or sent. Requests expire after 20 seconds and are rate-limited to one per 45 seconds. Android v0.12 waits up to 25 seconds to retrieve the result and retries only status reads, never the request itself. The Dot can use the local status_bridge.py dot-refresh idle|working|waiting command to publish a 15-second actual-state snapshot; it supersedes inferred Dot activity but never independent native Codex events. It should not count the refresh itself as other work or invent an approval. A reaction is enough after a verified update. If delivery cannot be confirmed, check ChatGPT before repeating; the adapter never retries an uncertain send. This is an experimental desktop UI integration: if the layout or language changes, it fails safely rather than guessing at controls. Use the existing long press to open ChatGPT manually instead.
+Off by default. Enable serve --enable-ping on the existing local status bridge, run the watcher with -EnablePing (keep the adjacent dot_ping.ps1 helper), then enable **Double-tap to ping your Dot** in the paired Android app. Only one ping-enabled watcher can consume the paired user's request queue; extra ping-enabled watchers fail at startup rather than risk routing one request to multiple Dots. Status-only watchers for other Dots do not consume ping requests. A deliberate double tap submits one authenticated, empty request through the private PC connection. The watcher attempts only the fixed status-refresh message "Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only." to the exact selected open Dot chat, using Windows accessibility controls. It checks for a Dot-specific profile or exact sender/transcript marker, a uniquely identified empty composer, inactive PC input and the exact fixed text before invoking Send once. It refuses to overwrite an existing draft or send to an unknown/closed chat. It allows up to six seconds for the desktop composer to update (within the 20-second request expiry), including when the monitor is off but the PC is awake and unlocked. A locked PC or unavailable accessibility controls still cannot be used reliably. No arbitrary message, destination, URL, command, approval or chat history is accepted or sent. Requests expire after 20 seconds and are rate-limited to one per 45 seconds. Android v0.12 and newer wait up to 25 seconds to retrieve the result and retries only status reads, never the request itself. The Dot can use the local status_bridge.py dot-refresh idle|working|waiting command to publish a 15-second actual-state snapshot; it supersedes inferred Dot activity but never independent native Codex events. It should not count the refresh itself as other work or invent an approval. A reaction is enough after a verified update. If delivery cannot be confirmed, check ChatGPT before repeating; the adapter never retries an uncertain send. If you resumed using the PC during staging, it will not delete text while you are typing. Clear any leftover fixed refresh draft yourself before retrying, without discarding your own draft. This is an experimental desktop UI integration: if the layout or language changes, it fails safely rather than guessing at controls. Use the existing long press to open ChatGPT manually instead.

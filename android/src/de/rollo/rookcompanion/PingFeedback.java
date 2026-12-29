@@ -9,6 +9,6 @@ final class PingFeedback {
   if("not_supported".equals(state))return "Desktop composer couldn't accept a ping";
   if("cooldown".equals(state))return "Wait before pinging again";
   if("expired".equals(state))return "Ping expired without sending";
-  return "Ping not confirmed; check ChatGPT before retrying";
+  return "Ping not confirmed; check ChatGPT and clear any leftover refresh draft before retrying";
  }
 }

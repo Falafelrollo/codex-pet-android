@@ -1,5 +1,17 @@
 # Opt-in fixed-ping adapter. No arbitrary text or target is accepted from the network.
 $FixedDotPing='Pet refresh: run Rook Companion dot-refresh with actual state (working/waiting/idle). React only.'
+# All Dot names in this user's bridge share the same request/result files.
+# Use a per-user global mutex across interactive sessions, held for the life
+# of the ping-enabled watcher. Status-only watchers remain independent.
+function Enter-PingConsumer([string]$MutexName=("Global\RookCompanion-DotPingConsumer-"+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)){
+    $mutex=[Threading.Mutex]::new($false,$MutexName)
+    try{
+        $owns=$false
+        try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){throw "Another ping-enabled Dot watcher is already running"}
+        return $mutex
+    }catch{$mutex.Dispose();throw}
+}
 function Test-EmptyComposer([string]$Value,[string]$Text,[bool]$SendEnabled){
     if($SendEnabled){return $false}
     $v=$Value.Trim();$t=$Text.Trim()
@@ -165,7 +177,7 @@ function Write-PingResult([string]$Root,[string]$Id,[string]$State){
     Move-Item -LiteralPath $tmp -Destination $dst -Force
 }
 function Process-Ping([string]$Root,[string]$Name,[scriptblock]$SendAction={param($n,$deadline) Send-FixedPing $n $deadline}){
-    # One writer (the watcher mutex) claims an eligible request before any UI action.
+    # One writer (the global ping-consumer mutex) claims an eligible request before any UI action.
     $request=Join-Path $Root 'ping-request.json';$result=Join-Path $Root 'ping-result.json'
     if(-not (Test-Path -LiteralPath $request -PathType Leaf)){return}
     try {

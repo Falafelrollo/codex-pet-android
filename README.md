@@ -85,9 +85,9 @@ When the PC reports Waiting, an optional **Needs your attention** bubble appears
 
 A single tap on the pet while PC status is enabled checks the paired PC immediately and briefly displays the response (idle, working, waiting, ready, interrupted, or unavailable). This is a read-only status check, not a synthetic hook or a remote command.
 
-The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. Its status-only mode never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex approvals remain the only verified Waiting source.
+The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. Its status-only mode never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex hooks and an explicit manual Dot refresh are the verified Waiting sources; the automatic desktop activity watcher does not infer approvals.
 
-The bridge sends coarse status and optional short activity descriptions. With explicit opt-in, its separate fixed-ping endpoint accepts only an empty request. It cannot read conversations or execute arbitrary remote commands, or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
+The bridge sends coarse status and optional short activity descriptions. Detailed captions might reveal private work context, so leave that option off if you want coarse status only. With explicit opt-in, its separate fixed-ping endpoint accepts only an empty request. It cannot read conversations or execute arbitrary remote commands, or guarantee that every task event will produce a hook. The PC must be online, and its native Codex session must emit the configured hooks. Ordinary ChatGPT conversations and cloud-only tasks do not automatically emit these PC lifecycle events. Opening ChatGPT from the pet does not automatically select a specific chat or approve an action.
 
 **Forget PC connection** removes the saved pairing from the phone; disabling **Follow PC Codex status** stops polling without forgetting it.
 
@@ -148,7 +148,13 @@ Install Python, Android SDK platform 35, Android build-tools and JDK 17+ on Wind
 python build.py --sdk "C:/path/to/Android/Sdk" --jdk "C:/path/to/jdk"
 ```
 
-A portable toolchain with the same layout as the OpenReader Remote toolchain can be used with `python build.py --toolchain <path>`. The build runs the Java tests, compiles the APK and signs with a separate local development key. Output is `build/Codex-Pet-Companion.apk`, the legacy-name compatibility copy and `build/update.json`. Edit the example paths to match your own SDK and JDK. The bridge's standalone tests can be run with `python pc/test_status_bridge.py` in a regular Python installation.
+A portable toolchain with the same layout as the OpenReader Remote toolchain can be used with `python build.py --toolchain <path>`. The build runs the Java tests, compiles the APK and signs with a separate local development key. Output is `build/Codex-Pet-Companion.apk`, the legacy-name compatibility copy and `build/update.json`. Edit the example paths to match your own SDK and JDK. The public CI workflow runs the secret-free tests below for main and pull requests; it does not sign or publish APKs. You can also run them locally with JDK 17+, Python and Windows PowerShell:
+
+    python -B test/run_java_tests.py
+    python -B -m unittest discover -s pc -p test_status_bridge.py
+    .\pc\test_dot_ping.ps1
+
+The PowerShell tests mock the composer and use a temporary queue and named mutex; they do not send a real chat message.
 
 Local development builds signed with a different key cannot update the published release in place. Signing keys, pairing tokens, private state and sprite art must never be committed.
 

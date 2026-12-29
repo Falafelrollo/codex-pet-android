@@ -1,7 +1,16 @@
 package de.rollo.rookcompanion;
 final class IntegrationPolicyTest {
- public static void main(String[] args){
+ public static void main(String[] args)throws Exception{
   long t=100000;
+  String full="de.rollo.rookcompanion/de.rollo.rookcompanion.ChatNotificationListener",shortName="de.rollo.rookcompanion/.ChatNotificationListener";
+  assert NotificationPolicy.enabledListener("other/.Listener:"+full,full,shortName);
+  assert NotificationPolicy.enabledListener(shortName+":other/.Listener",full,shortName);
+  assert !NotificationPolicy.enabledListener(null,full,shortName);
+  assert !NotificationPolicy.enabledListener("other"+full+":"+shortName+"Fake",full,shortName);
+  assert !NotificationPolicy.enabledListener("de.rollo.rookcompanion/.OtherListener",full,shortName);
+  assert PcPairingPolicy.readPairing(new java.io.ByteArrayInputStream(new byte[4096])).length==4096;
+  try{PcPairingPolicy.readPairing(new java.io.ByteArrayInputStream(new byte[4097]));throw new AssertionError("Oversized pairing accepted");}catch(java.io.IOException expected){}
+  try{PcPairingPolicy.readPairing(null);throw new AssertionError("Missing input accepted");}catch(java.io.IOException expected){}
   assert NotificationPolicy.react("com.openai.chatgpt",false,false,t,t);
   assert !NotificationPolicy.react("com.android.messaging",false,false,t,t);
   assert !NotificationPolicy.react("com.openai.chatgpt",true,false,t,t);

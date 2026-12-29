@@ -1,6 +1,32 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'dot_ping.ps1')
 function Assert($truth,$message){if(-not $truth){throw $message}}
+# A different process must not acquire the same queue consumer lock. Use a
+# random TEST mutex, never the live watcher mutex, and do not drive ChatGPT.
+$testMutexName="Global\RookCompanion-PingTest-"+[guid]::NewGuid().ToString()
+$testHelper=Join-Path $PSScriptRoot 'dot_ping.ps1'
+function Try-TestConsumer([string]$helper,[string]$name){
+    $job=Start-Job -ArgumentList $helper,$name -ScriptBlock {
+        param($helper,$name)
+        $ErrorActionPreference='Stop'
+        . $helper
+        try{
+            $mutex=Enter-PingConsumer $name
+            try{'acquired'}finally{$mutex.ReleaseMutex();$mutex.Dispose()}
+        }catch{
+            if($_.Exception.Message -like '*Another ping-enabled Dot watcher is already running*'){'blocked'}else{throw}
+        }
+    }
+    try{
+        if(-not (Wait-Job -Job $job -Timeout 30)){throw 'Ping mutex test timed out'}
+        return Receive-Job -Job $job -ErrorAction Stop
+    }finally{if($job.State -eq 'Running'){Stop-Job -Job $job};Remove-Job -Job $job -Force}
+}
+$testMutex=Enter-PingConsumer $testMutexName
+try{Assert ((Try-TestConsumer $testHelper $testMutexName) -eq 'blocked') 'Second ping consumer was allowed'}
+finally{$testMutex.ReleaseMutex();$testMutex.Dispose()}
+Assert ((Try-TestConsumer $testHelper $testMutexName) -eq 'acquired') 'Ping consumer lock did not release'
+Write-Output 'Cross-process ping queue consumer exclusivity passed.'
 Assert (Test-EmptyComposer 'Send a message' 'Send a message' $false) 'Known placeholder rejected'
 Assert (-not (Test-EmptyComposer 'Send a message' 'Send a message' $true)) 'Enabled draft accepted'
 Assert (-not (Test-EmptyComposer 'draft' 'draft' $false)) 'Draft accepted'

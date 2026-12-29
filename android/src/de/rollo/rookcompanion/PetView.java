@@ -49,7 +49,10 @@ final class PetView extends View {
   float scale=Math.min(getWidth()/(float)PetModel.CELL_W,spriteHeight/(float)PetModel.CELL_H);
   float w=scale*PetModel.CELL_W,h=scale*PetModel.CELL_H;dst.set((getWidth()-w)/2,(spriteHeight-h)/2,(getWidth()+w)/2,(spriteHeight+h)/2);
   paint.setFilterBitmap(false);c.drawBitmap(atlas,src,dst,paint);drawCaption(c,spriteHeight);
-  if(enabled&&animate&&isShown()&&getWindowVisibility()==VISIBLE)postInvalidateDelayed(state==PetModel.State.IDLE?100:64);
+  if(enabled&&isShown()&&getWindowVisibility()==VISIBLE){
+   long delay=PetModel.redrawDelay(state,animate,temporary==null?0:tempEnd-now);
+   if(delay>=0)postInvalidateDelayed(delay);
+  }
  }
  @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);if(v==VISIBLE)invalidate();}
 }

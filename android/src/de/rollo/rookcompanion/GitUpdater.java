@@ -3,6 +3,7 @@ import android.content.Context;
 import android.content.pm.*;
 import java.io.*;
 import java.net.*;
+import java.nio.file.*;
 import java.security.*;
 import org.json.JSONObject;
 final class GitUpdater {
@@ -22,14 +23,18 @@ final class GitUpdater {
   if(!UpdatePolicy.valid(installed(c),r.code,r.size,r.sha))throw new IOException("Invalid release metadata");return r;
  }
  static void download(Context c,Release r)throws Exception{
-  File tmp=new File(c.getCacheDir(),"pending-update.apk"),dest=new File(c.getCacheDir(),"verified-update.apk");MessageDigest digest=MessageDigest.getInstance("SHA-256");long size=0;
+  File dest=new File(c.getCacheDir(),"verified-update.apk");
+  MessageDigest digest=MessageDigest.getInstance("SHA-256");long size=0;
+  File tmp=File.createTempFile("pending-update-",".apk",c.getCacheDir());
   try{
    try(InputStream in=connect(UpdatePolicy.apkUrl(r.version));OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1){size+=n;if(size>r.size)throw new IOException("Update size mismatch");digest.update(b,0,n);out.write(b,0,n);}}
    StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
    if(size!=r.size||!r.sha.equals(hex.toString()))throw new IOException("Update checksum mismatch");
    PackageManager pm=c.getPackageManager();PackageInfo current=pm.getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNATURES),next=pm.getPackageArchiveInfo(tmp.getAbsolutePath(),PackageManager.GET_SIGNATURES);
    if(next==null||!c.getPackageName().equals(next.packageName)||next.versionCode!=r.code||next.versionCode<=current.versionCode||current.signatures==null||current.signatures.length!=1||next.signatures==null||next.signatures.length!=1||!current.signatures[0].equals(next.signatures[0]))throw new IOException("Update package or signing certificate mismatch");
-   if(dest.exists()&&!dest.delete())throw new IOException("Cannot replace old update");if(!tmp.renameTo(dest))throw new IOException("Cannot stage update");
+   // Stage only a fully verified file, without deleting a previous valid APK first.
+   try{Files.move(tmp.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
+   catch(AtomicMoveNotSupportedException e){Files.move(tmp.toPath(),dest.toPath(),StandardCopyOption.REPLACE_EXISTING);}
   }finally{if(tmp.exists())tmp.delete();}
  }
 }

@@ -6,6 +6,11 @@ public final class PetModelTest {
   int count=0;for(PetModel.State s:PetModel.State.values()){count+=s.frames;for(long x=-5;x<20000;x+=17){int f=PetModel.frame(s,x);check(f>=0&&f<s.frames);check((f+1)*192<=1536);check((s.row+1)*208<=1872);}}
   check(count==57);check(PetModel.frame(PetModel.State.IDLE,0)==0);check(PetModel.frame(PetModel.State.IDLE,1680)==1);
   check(PetModel.fromRatio(.5f,100)==50);check(PetModel.fromRatio(2f,100)==100);check(PetModel.fromRatio(-1f,100)==0);check(PetModel.fromRatio(Float.NaN,100)==0);
+  check(PetModel.redrawDelay(PetModel.State.IDLE,false,0)==-1);
+  check(PetModel.redrawDelay(PetModel.State.WAVE,false,599)==599);
+  check(PetModel.redrawDelay(PetModel.State.JUMP,false,1)==1);
+  check(PetModel.redrawDelay(PetModel.State.IDLE,true,0)==100);
+  check(PetModel.redrawDelay(PetModel.State.WORKING,true,0)==64);
   check(PetModel.clamp(30,0)==0);check(PetModel.size(10)==48);check(PetModel.size(160)==120);
   check(PetModel.pcCheckLabel(null).equals("PC unavailable"));
   check(PetModel.pcCheckLabel(PetModel.State.IDLE).equals("PC connected: idle"));

@@ -9,7 +9,13 @@ import android.os.SystemClock;
 final public class ChatNotificationListener extends NotificationListenerService {
  private long last=-30000;
  static boolean allowed(android.content.Context c){
-  return c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(c,ChatNotificationListener.class));
+  ComponentName component=new ComponentName(c,ChatNotificationListener.class);
+  if(android.os.Build.VERSION.SDK_INT>=27)
+   return c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(component);
+  // Android 8.0 does not expose the API 27 permission query. Read the
+  // system setting instead, matching only this exact listener component.
+  String enabled=android.provider.Settings.Secure.getString(c.getContentResolver(),"enabled_notification_listeners");
+  return NotificationPolicy.enabledListener(enabled,component.flattenToString(),component.flattenToShortString());
  }
  @Override public void onNotificationPosted(StatusBarNotification sbn){
   if(sbn==null||!NotificationPolicy.CHATGPT.equals(sbn.getPackageName()))return;

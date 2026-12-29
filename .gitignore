@@ -5,3 +5,16 @@ build/
 *.jks
 *.keystore
 __pycache__/
+
+# Never stage private pairing, signing, or runtime state.
+token.json
+*pairing*.json
+password.txt
+dot-refresh.json
+ping-request.json
+ping-result.json
+ping-result.tmp
+events/
+dot-events/
+*.tmp
+.env

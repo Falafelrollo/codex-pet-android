@@ -14,7 +14,10 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
  private final int BG=0xff0e1424,PANEL=0xff1a2540,ACCENT=0xff8daaff,FG=0xffe6edff,MUTED=0xffa6b5d3;
  private SharedPreferences prefs;private LinearLayout root;private TextView status,sizeText;private Button show,hide,importButton;private PetView preview;
- private boolean importing,resumed,updating;private TextView notificationStatus,pcStatus;private Button updateButton;private Switch notificationToggle,holdAction,switchBack;private TextView switchStatus;private Button usageAccess;private GitUpdater.Release release;private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private boolean importing,resumed,pairingImport;private TextView notificationStatus,pcStatus;
+ private Button updateButton,pairButton,forgetButton;private Switch notificationToggle,holdAction,switchBack;private TextView switchStatus;private Button usageAccess;
+ private AlertDialog updateDialog;private final Runnable updateListener=this::refreshUpdates;
+ private final Handler h=new Handler(Looper.getMainLooper());private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final Runnable tick=new Runnable(){public void run(){if(resumed){refresh();h.postDelayed(this,700);}}};
  private int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}
  private GradientDrawable box(int color,int r){GradientDrawable b=new GradientDrawable();b.setColor(color);b.setCornerRadius(dp(r));return b;}
@@ -81,8 +84,8 @@ public final class MainActivity extends Activity {
   Switch attention=toggle("Attention bubble","attention_bubble",true);add(pc,attention,48,3);
   add(pc,text("When the PC reports Waiting, tap the bubble to open ChatGPT. Approvals stay in ChatGPT.",12,MUTED,false),-2,4);
   pcStatus=text("",13,MUTED,false);add(pc,pcStatus,-2,4);
-  Button pair=button("Import PC pairing file",false);add(pc,pair,48,8);pair.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,6);});
-  Button forget=button("Forget PC connection",false);add(pc,forget,48,8);forget.setOnClickListener(v->{prefs.edit().remove("pc_url").remove("pc_token").putBoolean("pc_status",false).apply();pcToggle.setChecked(false);refresh();});
+  pairButton=button("Import PC pairing file",false);add(pc,pairButton,48,8);pairButton.setOnClickListener(v->{if(pairingImport)return;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,6);});
+  forgetButton=button("Forget PC connection",false);add(pc,forgetButton,48,8);forgetButton.setOnClickListener(v->{if(pairingImport)return;prefs.edit().remove("pc_url").remove("pc_token").putBoolean("pc_status",false).apply();pcToggle.setChecked(false);refresh();});
   add(root,pc,-2,18);
   LinearLayout updates=card();add(updates,text("App updates",18,FG,true),-2,0);
   try{add(updates,text("Installed: v"+getPackageManager().getPackageInfo(getPackageName(),0).versionName,13,MUTED,false),-2,5);}catch(Exception ignored){}
@@ -91,19 +94,45 @@ public final class MainActivity extends Activity {
   add(root,text("No screen access. Optional notification access is restricted in code to ChatGPT package and event metadata; no titles, messages, other apps or conversations are read or stored. Internet is used for GitHub updates and the optional private PC status connection. Android may hide overlays on sensitive screens.",13,MUTED,false),-2,6);refresh();
  }
  private void notificationAccess(){new AlertDialog.Builder(this).setTitle("Notification access").setMessage("Android grants notification listeners access to all notifications. The companion immediately ignores every app except ChatGPT and never reads notification text. Reactions happen locally. You can revoke access at any time.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show();}
- private void checkUpdate(){if(updating)return;updating=true;updateButton.setEnabled(false);updateButton.setText("Checking GitHub...");
-  io.submit(()->{try{GitUpdater.Release r=GitUpdater.check(this);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();release=r;
-   if(r==null)new AlertDialog.Builder(this).setTitle("You're up to date").setPositiveButton("Done",null).show();
-   else new AlertDialog.Builder(this).setTitle("Codex Pet Companion v"+r.version).setMessage("A newer signed APK is available on GitHub. Download and verify before installing?").setNegativeButton("Later",null).setPositiveButton("Download",(d,w)->downloadUpdate(r)).show();});}
-   catch(Exception e){updateError(e);}});
+ private void checkUpdate(){UpdateCoordinator.check(this);}
+ private void refreshUpdates(){
+  if(!resumed||isDestroyed()||updateButton==null)return;
+  UpdateSession<GitUpdater.Release> session=UpdateCoordinator.session;
+  UpdateSession.Phase phase=session.phase();
+  updateButton.setEnabled(!session.busy());
+  updateButton.setText(phase==UpdateSession.Phase.CHECKING?"Checking GitHub...":phase==UpdateSession.Phase.DOWNLOADING?"Downloading and verifying...":"Check GitHub for updates");
+  if(updateDialog!=null)return;
+  AlertDialog.Builder builder;
+  switch(phase){
+   case AVAILABLE:
+    GitUpdater.Release r=session.release();
+    builder=new AlertDialog.Builder(this).setTitle("Codex Pet Companion v"+r.version)
+      .setMessage("A newer signed APK is available on GitHub. Download and verify before installing?")
+      .setNegativeButton("Later",(d,w)->UpdateCoordinator.clear()).setPositiveButton("Download",(d,w)->downloadUpdate(r));break;
+   case UP_TO_DATE:
+    builder=new AlertDialog.Builder(this).setTitle("You're up to date").setPositiveButton("Done",(d,w)->UpdateCoordinator.clear());break;
+   case FAILED:
+    builder=new AlertDialog.Builder(this).setTitle("Update not installed").setMessage(session.error()).setPositiveButton("Done",(d,w)->UpdateCoordinator.clear());break;
+   case READY:
+    UpdateCoordinator.clear();
+    try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateProvider.APK,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}
+    catch(Exception e){new AlertDialog.Builder(this).setTitle("Update not installed").setMessage("Could not open Android's installer. Check for the update again.").setPositiveButton("Done",null).show();}
+    return;
+   default:return;
+  }
+  updateDialog=builder.create();
+  updateDialog.setOnCancelListener(d->UpdateCoordinator.clear());
+  updateDialog.setOnDismissListener(d->{if(updateDialog==d){updateDialog=null;refreshUpdates();}});
+  updateDialog.show();
  }
- private void downloadUpdate(GitUpdater.Release r){if(updating)return;if(!getPackageManager().canRequestPackageInstalls()){
-  new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Codex Pet Companion. Enable it and check again.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;}
-  updating=true;updateButton.setEnabled(false);updateButton.setText("Downloading and verifying...");
-  io.submit(()->{try{GitUpdater.download(this,r);runOnUiThread(()->{if(isDestroyed())return;finishUpdate();try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(UpdateProvider.APK,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){updateError(e);}});}catch(Exception e){updateError(e);}});
+ private void downloadUpdate(GitUpdater.Release r){
+  if(!getPackageManager().canRequestPackageInstalls()){
+   UpdateCoordinator.clear();
+   new AlertDialog.Builder(this).setTitle("Allow app updates").setMessage("Android requires permission to install updates from Codex Pet Companion. Enable it and check again.")
+    .setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;
+  }
+  UpdateCoordinator.download(this,r);
  }
- private void finishUpdate(){updating=false;updateButton.setEnabled(true);updateButton.setText("Check GitHub for updates");}
- private void updateError(Exception e){runOnUiThread(()->{if(isDestroyed())return;finishUpdate();new AlertDialog.Builder(this).setTitle("Update not installed").setMessage(e.getMessage()==null?"Try again later.":e.getMessage()).setPositiveButton("Done",null).show();});}
  private Switch toggle(String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(FG);s.setTextSize(15);s.setPadding(0,0,dp(5),0);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());return s;}
  private void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/webp"});startActivityForResult(i,4);}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
@@ -112,11 +141,24 @@ public final class MainActivity extends Activity {
     catch(Exception e){runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle("Icon import failed").setMessage(e.getMessage()==null?"Choose a valid picture.":e.getMessage()).setPositiveButton("Done",null).show();});}});return;
   }
   if(request==6&&result==RESULT_OK&&data!=null&&data.getData()!=null){
-   try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();byte[] a=new byte[256];int n;while((n=in.read(a))!=-1){if(b.size()+n>4096)throw new java.io.IOException("Pairing file too large");b.write(a,0,n);}
-    org.json.JSONObject j=new org.json.JSONObject(b.toString("UTF-8"));String url=j.getString("url"),key=j.getString("token");
-    if(!PcStatusClient.valid(url,key))throw new java.io.IOException("Invalid pairing file");
-    prefs.edit().putString("pc_url",url).putString("pc_token",key).putBoolean("pc_status",true).apply();recreate();Toast.makeText(this,"PC paired. Show pet to connect.",Toast.LENGTH_LONG).show();
-   }catch(Exception e){new AlertDialog.Builder(this).setTitle("Pairing failed").setMessage("Choose the private PC pairing file from your PC.").setPositiveButton("Done",null).show();}return;
+   if(pairingImport)return;
+   Uri pairUri=data.getData();pairingImport=true;refresh();
+   io.submit(()->{
+    try{
+     byte[] raw;
+     try(java.io.InputStream in=getContentResolver().openInputStream(pairUri)){raw=PcPairingPolicy.readPairing(in);}
+     org.json.JSONObject j=new org.json.JSONObject(new String(raw,java.nio.charset.StandardCharsets.UTF_8));String url=j.getString("url"),key=j.getString("token");
+     if(!PcStatusClient.valid(url,key))throw new java.io.IOException("Invalid pairing file");
+     runOnUiThread(()->{
+      if(isDestroyed())return;pairingImport=false;
+      prefs.edit().putString("pc_url",url).putString("pc_token",key).putBoolean("pc_status",true).apply();
+      recreate();Toast.makeText(this,"PC paired. Show pet to connect.",Toast.LENGTH_LONG).show();
+     });
+    }catch(Exception e){runOnUiThread(()->{
+     if(isDestroyed())return;pairingImport=false;refresh();
+     new AlertDialog.Builder(this).setTitle("Pairing failed").setMessage("Choose the private PC pairing file from your PC.").setPositiveButton("Done",null).show();
+    });}
+   });return;
   }
   if(request!=4||result!=RESULT_OK||data==null||data.getData()==null)return;
   Uri uri=data.getData();importing=true;status.setText("Importing sprite sheet...");refresh();io.submit(()->{
@@ -149,11 +191,16 @@ public final class MainActivity extends Activity {
    switchBack.setEnabled(holdOn);usageAccess.setVisibility(holdOn&&switchOn&&!granted?View.VISIBLE:View.GONE);
    switchStatus.setText(!holdOn?"Long hold hides the pet":!switchOn?"App switching off":granted?"App switching ready":"Usage Access needed; long hold still opens ChatGPT");
   }
-  if(pcStatus!=null)pcStatus.setText(!prefs.getBoolean("pc_status",false)?"PC status off":!PetOverlayService.running?"Show the pet to connect":PetOverlayService.pcConnection);
+  if(pcStatus!=null)pcStatus.setText(pairingImport?"Importing pairing file...":!prefs.getBoolean("pc_status",false)?"PC status off":!PetOverlayService.running?"Show the pet to connect":PetOverlayService.pcConnection);
+  if(pairButton!=null)pairButton.setEnabled(!pairingImport);if(forgetButton!=null)forgetButton.setEnabled(!pairingImport);
   if(notificationStatus!=null)notificationStatus.setText(!prefs.getBoolean("chat_notifications",false)?"Reactions off":ChatNotificationListener.allowed(this)?"Ready for ChatGPT notifications":"Notification access needed");
   show.setAlpha(show.isEnabled()?1f:.5f);hide.setAlpha(hide.isEnabled()?1f:.5f);
  }
- @Override protected void onResume(){super.onResume();resumed=true;refresh();h.post(tick);}
- @Override protected void onPause(){super.onPause();resumed=false;h.removeCallbacks(tick);}
- @Override protected void onDestroy(){h.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
+ @Override protected void onResume(){super.onResume();resumed=true;refresh();h.post(tick);UpdateCoordinator.listen(updateListener);}
+ @Override protected void onPause(){
+  resumed=false;UpdateCoordinator.unlisten(updateListener);
+  if(updateDialog!=null){AlertDialog dialog=updateDialog;updateDialog=null;dialog.dismiss();}
+  h.removeCallbacks(tick);super.onPause();
+ }
+ @Override protected void onDestroy(){UpdateCoordinator.unlisten(updateListener);h.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
 }

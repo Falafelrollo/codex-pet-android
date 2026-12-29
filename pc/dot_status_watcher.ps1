@@ -59,10 +59,12 @@ $id=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("d
 $sha.Dispose()
 $mutex=[Threading.Mutex]::new($false,"Local\RookCompanion-DotWatcher-$id")
 $owns=$false
+$pingMutex=$null
 try {
     if(-not $ProbeOnly){
         try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true}
         if(-not $owns){throw "A watcher for this Dot is already running"}
+        if($EnablePing){$pingMutex=Enter-PingConsumer}
     }
     $folder=Join-Path $env:LOCALAPPDATA 'RookCompanion\status\dot-events'
     if(-not $ProbeOnly){
@@ -93,12 +95,16 @@ try {
         Start-Sleep -Seconds 2
     }
 }finally{
-    if($owns){
-        if(-not $ProbeOnly){
-            if($eventPath -and (Test-Path -LiteralPath $eventPath)){Remove-Item -LiteralPath $eventPath -Force}
-            if($tempPath -and (Test-Path -LiteralPath $tempPath)){Remove-Item -LiteralPath $tempPath -Force}
+    try{
+        if($owns){
+            if(-not $ProbeOnly){
+                if($eventPath -and (Test-Path -LiteralPath $eventPath)){Remove-Item -LiteralPath $eventPath -Force}
+                if($tempPath -and (Test-Path -LiteralPath $tempPath)){Remove-Item -LiteralPath $tempPath -Force}
+            }
         }
-        $mutex.ReleaseMutex()
+    }finally{
+        if($pingMutex){$pingMutex.ReleaseMutex();$pingMutex.Dispose()}
+        if($owns){$mutex.ReleaseMutex()}
+        $mutex.Dispose()
     }
-    $mutex.Dispose()
 }

@@ -1,5 +1,5 @@
 from pathlib import Path
-import argparse, os, subprocess, zipfile, secrets, hashlib, tempfile, json, shutil, xml.etree.ElementTree as ET
+import argparse, os, sys, subprocess, zipfile, secrets, hashlib, tempfile, json, shutil, xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser()
 parser.add_argument("--toolchain",type=Path)
@@ -16,17 +16,7 @@ src=root/"android";build=root/"build";build.mkdir(exist_ok=True)
 work=Path(tempfile.mkdtemp(prefix="build-",dir=build))
 classes=work/"classes";classes.mkdir();dex=work/"dex";dex.mkdir()
 def run(*items):subprocess.run([str(x) for x in items],check=True)
-test=work/"test";test.mkdir()
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/PetModel.java",root/"test/PetModelTest.java")
-run(jdk/"java.exe","-cp",test,"de.rollo.rookcompanion.PetModelTest")
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/NotificationPolicy.java",src/"src/de/rollo/rookcompanion/UpdatePolicy.java",src/"src/de/rollo/rookcompanion/PcPairingPolicy.java",root/"test/IntegrationPolicyTest.java")
-run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.IntegrationPolicyTest")
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AttentionPolicy.java",root/"test/AttentionPolicyTest.java")
-run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AttentionPolicyTest")
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/GesturePolicy.java",src/"src/de/rollo/rookcompanion/PingFeedback.java",src/"src/de/rollo/rookcompanion/PingWaitPolicy.java",root/"test/GesturePolicyTest.java")
-run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.GesturePolicyTest")
-run(jdk/"javac.exe","-encoding","UTF-8","-d",test,src/"src/de/rollo/rookcompanion/AppSwitchPolicy.java",root/"test/AppSwitchPolicyTest.java")
-run(jdk/"java.exe","-ea","-cp",test,"de.rollo.rookcompanion.AppSwitchPolicyTest")
+run(sys.executable,"-B",root/"test/run_java_tests.py","--jdk-bin",jdk)
 run(buildtools/"aapt2.exe","compile","--dir",src/"res","-o",work/"resources.zip")
 run(buildtools/"aapt2.exe","link","-I",androidjar,"--manifest",src/"AndroidManifest.xml","-o",work/"unsigned.apk",work/"resources.zip")
 run(jdk/"javac.exe","-encoding","UTF-8","-source","8","-target","8","-classpath",androidjar,"-d",classes,*list((src/"src").rglob("*.java")))

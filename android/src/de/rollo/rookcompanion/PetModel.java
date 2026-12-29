@@ -15,6 +15,11 @@ final class PetModel {
    for(int i=0;i<IDLE_TIMING.length;i++){if(t<IDLE_TIMING[i])return i;t-=IDLE_TIMING[i];}return 0;}
   return (int)((elapsed/state.ms)%state.frames);
  }
+ // Even a non-animated temporary reaction must expire and restore its base frame.
+ static long redrawDelay(State state,boolean animate,long remainingTemporaryMs){
+  if(animate)return state==State.IDLE?100:64;
+  return remainingTemporaryMs>0?remainingTemporaryMs:-1;
+ }
  static long duration(State state){if(state==State.IDLE){long n=0;for(int t:IDLE_TIMING)n+=t;return n;}return state.ms*state.frames;}
  static State fromIndex(int i){State[] s=State.values();return i>=0&&i<s.length?s[i]:State.IDLE;}
  static int clamp(int x,int max){return Math.max(0,Math.min(x,Math.max(0,max)));}
