@@ -12,10 +12,16 @@ final class PetView extends View {
  private String caption="";
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  static int captionHeight(Context c){return Math.round(21*c.getResources().getDisplayMetrics().density);}
+ static float captionTextSize(Context c){return Math.min(12f*c.getResources().getDisplayMetrics().density,10.5f*c.getResources().getDisplayMetrics().scaledDensity);}
+ static int captionWidth(Context c,String label){
+  float density=c.getResources().getDisplayMetrics().density;
+  TextPaint p=new TextPaint();p.setTextSize(captionTextSize(c));p.setTypeface(Typeface.DEFAULT);
+  return Math.round(Math.min(148*density,p.measureText(label)+14*density));
+ }
  void setCaption(String value){String v=value==null?"":value;if(!caption.equals(v)){caption=v;setContentDescription(v.isEmpty()?"Animated companion pet":"Animated companion pet, "+v);invalidate();}}
  private void drawCaption(Canvas c,float top){
   if(caption.isEmpty())return;
-  labelPaint.setTextSize(Math.min(dp(12),10.5f*getResources().getDisplayMetrics().scaledDensity));labelPaint.setTypeface(Typeface.DEFAULT);labelPaint.setColor(0xffe6edff);
+  labelPaint.setTextSize(captionTextSize(getContext()));labelPaint.setTypeface(Typeface.DEFAULT);labelPaint.setColor(0xffe6edff);
   String text=TextUtils.ellipsize(caption,labelPaint,Math.max(1,getWidth()-dp(14)),TextUtils.TruncateAt.END).toString();
   float width=Math.min(getWidth(),labelPaint.measureText(text)+dp(12)),left=(getWidth()-width)/2f;
   float y=top+dp(1),height=dp(18);

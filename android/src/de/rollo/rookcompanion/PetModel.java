@@ -20,13 +20,17 @@ final class PetModel {
  static int clamp(int x,int max){return Math.max(0,Math.min(x,Math.max(0,max)));}
  static int fromRatio(float ratio,int max){if(!Float.isFinite(ratio))ratio=0;return clamp(Math.round(Math.min(1,Math.max(0,ratio))*Math.max(0,max)),max);}
  static float ratio(int value,int max){return max<=0?0:clamp(value,max)/(float)max;}
- static String statusCaption(State state,String activity){
+ static String statusCaption(State state,String activity){return statusCaption(state,activity,"");}
+ static String statusCaption(State state,String activity,String detail){
   if(state==null)return "PC offline";
-  if(state==State.WORKING){
-   if("Using browser".equals(activity)||"Using computer".equals(activity)||"Using tools".equals(activity)||"Thinking".equals(activity)||"Searching the web".equals(activity))return activity;
-   return "";
+  if(state!=State.WORKING)return "";
+  boolean known="Using browser".equals(activity)||"Using computer".equals(activity)||"Using tools".equals(activity)||"Thinking".equals(activity)||"Searching the web".equals(activity)||"Working".equals(activity);
+  if(!known)return "";
+  if(detail!=null){
+   String d=detail.trim();
+   if(!d.isEmpty()&&d.length()<=80&&!d.matches(".*[\\p{Cntrl}].*")&&!d.contains("/")&&!d.contains("@")&&!d.contains("\\")&&!d.matches(".*[A-Za-z0-9_-]{32,}.*")&&!d.equalsIgnoreCase("Working")&&!d.equalsIgnoreCase("Idle")&&!d.equalsIgnoreCase("Waiting")&&!d.equalsIgnoreCase("Ready")&&!d.equalsIgnoreCase("Interrupted"))return d;
   }
-  return "";
+  return "Working".equals(activity)?"":activity;
  }
  static String pcCheckLabel(State state){
   if(state==null)return "PC unavailable";

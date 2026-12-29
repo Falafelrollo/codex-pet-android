@@ -198,7 +198,7 @@ Do not reset all Serve configuration, because other apps may rely on it. If you 
 
 ## Optional Dot status watcher
 
-This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. It never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
+This experimental Windows adapter follows only a **single visible Dot chat** in the ChatGPT desktop app. It is separate from the native Codex hooks. It checks the public Windows accessibility tree for the exact selected Dot name and the known live activity icon, not messages or screenshots. Only a fixed allowlist of generic labels (for example Using browser) is published by default. Add `-IncludeDetails` to optionally forward the short visible activity caption from the same header; links, email-like strings, paths and token-like strings are discarded. No message bodies are read or stored. Unknown activity, a closed/minimized window, a different chat or a changed UI may produce no signal. It never clicks, types or sends messages, and it does not infer a Dot approval from a generic activity indicator.
 
 Use the updated `status_bridge.py` (it retains the existing pairing token), then run the watcher from PowerShell as your normal logged-in Windows user:
 

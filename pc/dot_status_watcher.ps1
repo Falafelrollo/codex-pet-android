@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory=$true)][ValidateLength(1,80)][string]$DotName,
     [ValidateRange(0,86400)][int]$DurationSeconds=0,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$IncludeDetails
 )
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -14,6 +15,7 @@ $nameCondition=[System.Windows.Automation.PropertyCondition]::new($ae::NamePrope
 $dotDocument=[System.Windows.Automation.AndCondition]::new($documentCondition,$nameCondition)
 $barCondition=[System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty,$types::StatusBar)
 $iconCondition=[System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty,$types::Image)
+$textCondition=[System.Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty,$types::Text)
 $barClass='relative flex max-w-full min-w-0 items-center justify-center gap-1 text-sm leading-5'
 $known=@('Working','Thinking','Using browser','Using computer','Using tools','Searching the web')
 function Read-Activity {
@@ -28,7 +30,7 @@ function Read-Activity {
         } catch { return $null }
     }
     if($docs.Count -ne 1){return $null}
-    $labels=@()
+    $labels=@();$details=@()
     foreach($bar in $docs[0].FindAll([System.Windows.Automation.TreeScope]::Descendants,$barCondition)){
         $c=$bar.Current
         if($c.IsOffscreen -or $c.ClassName -ne $barClass){continue}
@@ -38,8 +40,16 @@ function Read-Activity {
             $label=$icon.Current.Name
             if($known -ccontains $label){$labels+= $label}
         }
+        if($IncludeDetails){
+            foreach($text in $parent.FindAll([System.Windows.Automation.TreeScope]::Descendants,$textCondition)){
+                $c=$text.Current
+                if($c.IsOffscreen -or $c.Name -eq $DotName){continue}
+                $d=($c.Name -replace '\s+',' ').Trim()
+                if($d.Length -gt 0 -and $d.Length -le 80 -and $d -notmatch '://|@|[/\\]|[A-Za-z0-9_-]{32,}' -and $d -notin @('Working','Idle','Waiting','Ready','Interrupted')){$details+=$d}
+            }
+        }
     }
-    if($labels.Count -eq 1){return $labels[0]}
+    if($labels.Count -eq 1){return [pscustomobject]@{activity=$labels[0];detail=if($details.Count -eq 1){$details[0]}else{''}}}
     return $null
 }
 $sha=[Security.Cryptography.SHA256]::Create()
@@ -48,8 +58,10 @@ $sha.Dispose()
 $mutex=[Threading.Mutex]::new($false,"Local\RookCompanion-DotWatcher-$id")
 $owns=$false
 try {
-    try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true}
-    if(-not $owns){throw "A watcher for this Dot is already running"}
+    if(-not $ProbeOnly){
+        try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){throw "A watcher for this Dot is already running"}
+    }
     $folder=Join-Path $env:LOCALAPPDATA 'RookCompanion\status\dot-events'
     if(-not $ProbeOnly){
         $statusRoot=Split-Path -Parent $folder
@@ -66,12 +78,14 @@ try {
         if(-not $ProbeOnly){
             if($activity){
                 # Renew a real 10-second lease; the updated bridge ignores expired data.
-                $record=@{activity=$activity;time=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0}|ConvertTo-Json -Compress
+                $record=@{activity=$activity.activity;time=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0}
+                if($IncludeDetails -and $activity.detail){$record.detail=$activity.detail}
+                $record=$record|ConvertTo-Json -Compress
                 [IO.File]::WriteAllText($tempPath,$record,[Text.UTF8Encoding]::new($false))
                 Move-Item -LiteralPath $tempPath -Destination $eventPath -Force
             }elseif(Test-Path -LiteralPath $eventPath){Remove-Item -LiteralPath $eventPath -Force}
         }
-        $summary=if($activity){$activity}else{'No recognized activity'}
+        $summary=if($activity){$activity.activity}else{'No recognized activity'}
         if($summary -ne $last){Write-Output $summary;$last=$summary}
         Start-Sleep -Seconds 2
     }

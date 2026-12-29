@@ -52,7 +52,8 @@ public final class PetOverlayService extends Service {
  private void applyCaption(){
   if(pet==null||layout==null)return;
   boolean show=captionVisible();
-  if(attached&&show!=captionShown){
+  int spriteWidth=dp(PetModel.size(prefs.getInt("size",80)));int width=show?Math.max(spriteWidth,PetView.captionWidth(this,pcCaption)):spriteWidth;
+  if(attached&&(show!=captionShown||width!=layout.width)){
    if(touching)return;
    // Resize only when a useful caption appears/disappears, preserving the pet center and top.
    int center=layout.x+layout.width/2,top=layout.y;
@@ -118,7 +119,7 @@ public final class PetOverlayService extends Service {
  private void fit(boolean update){
   DisplayMetrics m=new DisplayMetrics();windows.getDefaultDisplay().getMetrics(m);displayWidth=m.widthPixels;displayHeight=m.heightPixels;
   int spriteWidth=dp(PetModel.size(prefs.getInt("size",80))),height=Math.round(spriteWidth*208f/192f);
-  captionShown=captionVisible();int width=captionShown?Math.max(spriteWidth,dp(92)):spriteWidth;if(captionShown)height+=PetView.captionHeight(this);pet.setCaption(captionShown?pcCaption:"");
+  captionShown=captionVisible();int width=captionShown?Math.max(spriteWidth,PetView.captionWidth(this,pcCaption)):spriteWidth;if(captionShown)height+=PetView.captionHeight(this);pet.setCaption(captionShown?pcCaption:"");
   layout.width=width;layout.height=height;maxX=Math.max(0,m.widthPixels-width-dp(4));maxY=Math.max(0,m.heightPixels-height-dp(12));
   layout.x=PetModel.fromRatio(prefs.getFloat("x",.95f),maxX);layout.y=PetModel.fromRatio(prefs.getFloat("y",.35f),maxY);if(update)move();
  }

@@ -14,6 +14,11 @@ public final class PetModelTest {
   check(PetModel.pcCheckLabel(PetModel.State.WAVE).equals("PC connected: ready"));
   check(PetModel.pcCheckLabel(PetModel.State.FAILED).equals("PC connected: interrupted"));
   check(PetModel.statusCaption(PetModel.State.WORKING,"Using browser").equals("Using browser"));
+  check(PetModel.statusCaption(PetModel.State.WORKING,"Using browser","Verifying status text").equals("Verifying status text"));
+  check(PetModel.statusCaption(PetModel.State.WORKING,"Using browser","https://private.example").equals("Using browser"));
+  check(PetModel.statusCaption(PetModel.State.WORKING,"Using browser","Read C:/private/file").equals("Using browser"));
+  check(PetModel.statusCaption(PetModel.State.IDLE,"Using browser","Verifying status text").isEmpty());
+  check(PetModel.statusCaption(PetModel.State.WORKING,"Working","Working").isEmpty());
   check(PetModel.statusCaption(PetModel.State.WORKING,"PRIVATE conversation text").isEmpty());
   check(PetModel.statusCaption(PetModel.State.WORKING,"Working").isEmpty());
   check(PetModel.statusCaption(PetModel.State.IDLE,"Using browser").isEmpty());
