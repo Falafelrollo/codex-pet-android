@@ -198,3 +198,49 @@ function Process-Ping([string]$Root,[string]$Name,[scriptblock]$SendAction={para
         Write-PingResult $Root $r.id $state
     }catch{}
 }
+
+# Single-tap resync only asks a watcher for one immediate read-only sample.
+# Never touch native hooks, manual refreshes, the chat composer or PC display.
+function Get-ResyncPending([string]$Root) {
+    $request=Join-Path $Root 'resync-request.json'
+    $result=Join-Path $Root 'resync-result.json'
+    try {
+        if(-not (Test-Path -LiteralPath $request -PathType Leaf) -or (Get-Item -LiteralPath $request).Length -gt 256){return $null}
+        $r=Get-Content -LiteralPath $request -Raw|ConvertFrom-Json
+        if($r.id -isnot [string] -or $r.id -cnotmatch '^[A-Za-z0-9_-]{22}$'){return $null}
+        $age=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()/1000.0-[double]$r.time
+        if([double]::IsNaN($age) -or $age -lt 0 -or $age -gt 8){return $null}
+        if(Test-Path -LiteralPath $result -PathType Leaf){
+            if((Get-Item -LiteralPath $result).Length -gt 256){return $null}
+            $old=Get-Content -LiteralPath $result -Raw|ConvertFrom-Json
+            if($old.id -ceq $r.id -and $old.state -in @('sampled','no_activity','target_missing','ambiguous','header_unrecognized','uia_error','sample_error')){return $null}
+        }
+        return $r
+    }catch{return $null}
+}
+function Process-Resync([string]$Root,[scriptblock]$Sample,[string]$MutexName=("Global\RookCompanion-Resync-"+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
+    if(-not (Get-ResyncPending $Root)){return $null}
+    $mutex=[Threading.Mutex]::new($false,$MutexName);$owns=$false
+    try {
+        try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){return $null}
+        $r=Get-ResyncPending $Root
+        if(-not $r){return $null}
+        # Only the existing status sampler is invoked. The return indicates
+        # whether explicit activity was recognized, not a fabricated idle event.
+        $activity=& $Sample
+        $state=if($activity -and $activity.activity){'sampled'}elseif($activity -and $activity.outcome -in @('no_activity','target_missing','ambiguous','header_unrecognized','uia_error','sample_error')){$activity.outcome}else{'no_activity'}
+        $record=@{id=$r.id;state=$state}|ConvertTo-Json -Compress
+        $dst=Join-Path $Root 'resync-result.json'
+        $tmp=Join-Path $Root ('.resync-'+[guid]::NewGuid().ToString('N')+'.tmp')
+        try {
+            [IO.File]::WriteAllText($tmp,$record,[Text.UTF8Encoding]::new($false))
+            for($i=0;$i -lt 3;$i++){
+                try{Move-Item -LiteralPath $tmp -Destination $dst -Force;break}
+                catch{if($i -eq 2){throw};Start-Sleep -Milliseconds 50}
+            }
+        }finally{if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp -Force}}
+        return [pscustomobject]@{activity=$activity}
+    }catch{return $null}
+    finally{if($owns){$mutex.ReleaseMutex()};$mutex.Dispose()}
+}

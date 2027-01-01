@@ -1,6 +1,6 @@
 import json,tempfile,unittest,threading,http.client
 from pathlib import Path
-from status_bridge import record,status,token,PingQueue,PcUpdateQueue,make_server,dot_refresh,dot_event
+from status_bridge import record,status,token,PingQueue,PcUpdateQueue,make_server,dot_refresh,dot_event,ResyncQueue,atomic
 class StatusTest(unittest.TestCase):
  def test_events(self):
   with tempfile.TemporaryDirectory() as d:
@@ -183,4 +183,67 @@ class StatusTest(unittest.TestCase):
       self.assertEqual(code,202)
      self.assertEqual(request("POST","/v1/ping")[0],404)
     finally:server.shutdown();server.server_close();worker.join(2)
+ def test_resync_queue_coalesces_and_never_fakes_activity(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);q=ResyncQueue(root)
+   record({"session_id":"fixture","hook_event_name":"PermissionRequest"},root,100)
+   original=(root/"events")
+   record_bytes={f.name:f.read_bytes() for f in original.glob("*.json")}
+   code,first=q.submit(100);self.assertEqual(code,202);pid=first["id"]
+   self.assertEqual(q.submit(101)[1]["id"],pid)
+   self.assertEqual(q.submit(105)[1]["id"],pid)
+   self.assertEqual(q.get(pid,105)[1]["state"],"queued")
+   q.result_file.write_text(json.dumps({"id":pid,"state":"no_activity"}))
+   self.assertEqual(q.get(pid,106)[1]["state"],"no_activity")
+   self.assertEqual(status(root,106)["state"],"waiting")
+   self.assertEqual(record_bytes,{f.name:f.read_bytes() for f in original.glob("*.json")})
+   self.assertFalse((root/"dot-refresh.json").exists())
+   code,new=q.submit(107);self.assertEqual(code,202);self.assertNotEqual(new["id"],pid)
+   self.assertEqual(q.get(new["id"],116)[1]["state"],"unavailable")
+   self.assertEqual(q.get(pid,116)[0],404)
+   self.assertEqual(q.get("invalid",116)[0],404)
+   code,third=q.submit(117);self.assertEqual(code,202)
+   q.result_file.write_text(json.dumps({"id":third["id"],"state":"sampled"}))
+   self.assertEqual(q.submit(118)[1]["id"],third["id"])
+   self.assertEqual(q.get(third["id"],118)[1]["state"],"sampled")
+ def test_resync_http_auth_and_fixed_empty_request(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);key=token(root)
+   # Resync works in status-only mode; double-tap remains independently disabled.
+   server=make_server(root,0,False,False);worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+   try:
+    def request(method,path,body=None,authenticated=True):
+     c=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=2)
+     try:
+      headers={"Authorization":"Bearer "+key} if authenticated else {}
+      c.request(method,path,body,headers);r=c.getresponse();data=r.read();return r.status,data
+     finally:c.close()
+    self.assertEqual(request("POST","/v1/resync",authenticated=False)[0],401)
+    self.assertEqual(request("POST","/v1/resync",b"arbitrary command")[0],400)
+    self.assertEqual(request("POST","/v1/resync/command")[0],404)
+    self.assertEqual(request("POST","/v1/ping")[0],404)
+    code,data=request("POST","/v1/resync");self.assertEqual(code,202);pid=json.loads(data)["id"]
+    self.assertEqual(request("GET","/v1/resync/"+pid,authenticated=False)[0],401)
+    self.assertEqual(json.loads(request("GET","/v1/resync/"+pid)[1])["state"],"queued")
+    self.assertEqual(json.loads(request("POST","/v1/resync")[1])["id"],pid)
+    q=ResyncQueue(root);q.result_file.write_text(json.dumps({"id":pid,"state":"no_activity"}))
+    self.assertEqual(json.loads(request("GET","/v1/resync/"+pid)[1])["state"],"no_activity")
+    self.assertEqual(json.loads(request("GET","/v1/status")[1])["state"],"idle")
+   finally:server.shutdown();server.server_close();worker.join(2)
+ def test_atomic_retry_on_windows_sharing_violation(self):
+  with tempfile.TemporaryDirectory() as d:
+   import os
+   from unittest.mock import patch
+   path=Path(d)/"record.json";path.write_text('{"time":100}')
+   real_replace=os.replace;calls=[]
+   def release_after_two(src,dst):
+    calls.append(1)
+    if len(calls)<3:raise PermissionError("fixture sharing violation")
+    return real_replace(src,dst)
+   with patch("status_bridge.os.replace",side_effect=release_after_two):atomic(path,{"time":110})
+   self.assertEqual(len(calls),3);self.assertEqual(json.loads(path.read_text())["time"],110)
+   with patch("status_bridge.os.replace",side_effect=PermissionError("fixture locked")):
+    with self.assertRaises(PermissionError):atomic(path,{"time":120})
+   self.assertEqual(json.loads(path.read_text())["time"],110)
+   self.assertEqual(sorted(f.name for f in Path(d).iterdir()),["record.json"])
 if __name__=="__main__":unittest.main()

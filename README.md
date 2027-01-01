@@ -21,7 +21,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 
 | Control | What it does |
 | --- | --- |
-| Tap the pet | Wave or jump; with PC status enabled, check the PC and show its current status |
+| Tap the pet | Wave or jump; with PC status enabled, resync the desktop watcher and show the actual current PC status |
 | Double tap (opt-in) | Request one fixed Dot status refresh via the selected open chat and paired PC; never send arbitrary text |
 | Drag | Move it anywhere on the screen |
 | Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
@@ -84,7 +84,7 @@ Tailscale is not needed for standalone pet mode or phone-only ChatGPT notificati
 
 When the PC reports Waiting, an optional **Needs your attention** bubble appears near the pet. Tap it to open the official ChatGPT app, then review the pending request there. Long-press the bubble to dismiss it until the status changes. The companion never approves or denies requests itself.
 
-A single tap on the pet while PC status is enabled checks the paired PC immediately and briefly displays the response (idle, working, waiting, ready, interrupted, or unavailable). This is a read-only status check, not a synthetic hook or a remote command.
+A single tap on the pet while PC status is enabled requests a fresh read-only watcher sample, then checks and briefly displays the paired PC's actual status (idle, working, waiting, ready, interrupted, or unavailable). Android v0.17 and PC bundle v17 support this resync. It does not restart the tray or watcher, send a chat message, wake the monitor, invent Working, or alter independent native hooks. If the watcher cannot respond promptly, the ordinary status check still runs; older PC bridges report that a PC update is needed. A deliberate double tap remains the separate opt-in fixed Dot status refresh.
 
 The optional Windows [Dot status watcher](pc/README.md#optional-dot-status-watcher) observes only the chosen open Dot chat's explicit activity indicator via Windows accessibility. Its status-only mode never reads message bodies or sends prompts; it forwards allowlisted generic activity labels, optionally including the short visible activity caption if explicitly enabled. The optional small caption can show a label such as Using browser. Native Codex hooks and an explicit manual Dot refresh are the verified Waiting sources; the automatic desktop activity watcher does not infer approvals.
 

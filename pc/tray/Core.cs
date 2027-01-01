@@ -126,7 +126,7 @@ namespace RookTray {
  internal static class Bundle {
   // Previous public v0.11/v0.12/v0.13 script digests, normalized only for BOM and CRLF.
   private static readonly Dictionary<string,string[]> Known=new Dictionary<string,string[]>{
-   {"status_bridge.py",new[]{"bd74cd58a0466c807475ef51cf338adda7ba2660b2359d9304d8e781951f103c"}},
+   {"status_bridge.py",new[]{"bd74cd58a0466c807475ef51cf338adda7ba2660b2359d9304d8e781951f103c","b807b95990d3896ce889c124abc39fc7586be6de933a0c26b35c236721999262"}},
    {"dot_status_watcher.ps1",new[]{"db587458afbf9268c81f094ce5f68b8b7ab08ff5b06f49c20f06d639163a818f","45b584a0e3c9b786bf3f858b5b006d6325a939c65ba93d2588a90ef84930171f"}},
    {"dot_ping.ps1",new[]{"9730e06df1eb165cca74c38a296c1bed5003761a9556f6c162d00f377e1b1b69","1540d958483cccb654fe8bc593da7703574b3febb40869bd1a107f24a47f5459","01abe48729e254556d1ed51c055becc1216c974d1c7d2c41c84d30b7e461d181"}}
   };
@@ -200,7 +200,23 @@ namespace RookTray {
     string label=Policy.Field(data,"activity");double age=Policy.UnixNow()-Convert.ToDouble(data["time"],System.Globalization.CultureInfo.InvariantCulture);
     if(age>=0&&age<=10&&Array.IndexOf(new[]{"Using browser","Using computer","Using tools","Thinking","Searching the web","Working"},label)>=0)return label;
    }catch{}
-   return "Running; no recognized live activity";
+   try{
+    string id=Policy.Digest(Encoding.UTF8.GetBytes("dot-ui-v1:"+info.Dot));
+    var marker=Policy.Json(Path.Combine(root,"watcher-health",id+".json"),256);
+    string sample=Policy.Field(marker,"sample");double age=Policy.UnixNow()-Convert.ToDouble(marker["time"],System.Globalization.CultureInfo.InvariantCulture);
+    if(age>=0&&age<=10){
+     switch(sample){
+      case "no_activity":return "Sampled; no live indicator";
+      case "target_missing":return "Sampled; open selected Dot on PC";
+      case "ambiguous":return "Sampled; multiple Dot views";
+      case "header_unrecognized":return "Sampled; activity unrecognized";
+      case "uia_error":return "Sampled; accessibility check failed";
+      case "sample_error":return "Sampled; status write failed";
+      case "sampled":return "Recent recognized watcher sample";
+     }
+    }
+   }catch{}
+   return "No recent sample (old or stalled watcher)";
   }
   public static bool ActivePing(string root) {
    string path=Path.Combine(root,"ping-request.json");

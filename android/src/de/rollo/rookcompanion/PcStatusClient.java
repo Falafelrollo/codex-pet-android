@@ -9,6 +9,18 @@ final class PcStatusClient {
   final PetModel.State state,reaction;final String caption,reactionId;
   Result(PetModel.State state,String activity,String detail,String reaction,String id){this.state=PetModel.activityState(state,activity);caption=PetModel.statusCaption(state,activity,detail);this.reaction=PetModel.reactionState(reaction);this.reactionId=PetModel.validReactionId(id)?id:"";}
  }
+ static String resync(String url,String token)throws Exception{
+  if(!valid(url,token))return "unavailable";
+  URI base=URI.create(url);
+  JSONObject response=pingRequest(base.resolve("/v1/resync"),token,true);
+  String state=response.optString("state","");
+  if("disabled".equals(state))return "unsupported"; // Older status bridge: ordinary GET still works.
+  if(!"queued".equals(state))return "unavailable";
+  String id=response.optString("id","");
+  if(!id.matches("[A-Za-z0-9_-]{22}"))return "unavailable";
+  return ResyncPolicy.await(()->pingRequest(base.resolve("/v1/resync/"+id),token,false).optString("state",""),
+      android.os.SystemClock::elapsedRealtime,Thread::sleep);
+ }
  static String ping(String url,String token)throws Exception{
   if(!valid(url,token))return "needs_pairing";
   URI base=URI.create(url);

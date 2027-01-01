@@ -30,7 +30,13 @@ def atomic(path, value):
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
         with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(value,f)
-        os.replace(temp,path)
+        # A Windows reader may briefly deny delete/replace sharing. This
+        # bounded retry protects fixed request files and hook writes too.
+        for attempt in range(4):
+            try:os.replace(temp,path);break
+            except PermissionError:
+                if attempt==3:raise
+                time.sleep(0.03)
     finally:
         if os.path.exists(temp): os.unlink(temp)
 
@@ -219,6 +225,50 @@ class PingQueue:
         elif state=="processing" and age>PING_TTL:state="unconfirmed"
         return 200,{"v":1,"state":state,"id":pid}
 
+# Single-tap resync is a bounded request to sample the existing read-only
+# watcher, never a request to fabricate status or restart a process.
+RESYNC_TTL=8
+RESYNC_COOLDOWN=3
+RESYNC_RESULTS={"sampled","no_activity","target_missing","ambiguous","header_unrecognized","uia_error","sample_error"}
+class ResyncQueue:
+    def __init__(self,root):
+        self.request_file=root/"resync-request.json"
+        self.result_file=root/"resync-result.json"
+        self.lock=threading.Lock()
+    def read(self,p):
+        try:
+            if p.stat().st_size>256:return {}
+            d=json.loads(p.read_text(encoding="utf-8-sig"))
+            return d if isinstance(d,dict) else {}
+        except (OSError,ValueError,TypeError):return {}
+    def submit(self,now=None):
+        now=time.time() if now is None else now
+        with self.lock:
+            request=self.read(self.request_file);result=self.read(self.result_file)
+            old=request.get("id")
+            try:
+                age=now-float(request["time"])
+                completed=result.get("id")==old and isinstance(result.get("state"),str) and result.get("state") in RESYNC_RESULTS
+                if isinstance(old,str) and PING_ID.fullmatch(old) and 0<=age<=RESYNC_TTL and (age<RESYNC_COOLDOWN or not completed):
+                    # Coalesce rapid presses and all requests already awaiting a sample.
+                    return 202,{"v":1,"state":"queued","id":old}
+            except (KeyError,ValueError,TypeError):pass
+            pid=secrets.token_urlsafe(16)
+            atomic(self.request_file,{"id":pid,"time":now})
+            return 202,{"v":1,"state":"queued","id":pid}
+    def get(self,pid,now=None):
+        now=time.time() if now is None else now
+        if not PING_ID.fullmatch(pid):return 404,{"v":1,"state":"not_found"}
+        req=self.read(self.request_file)
+        if req.get("id")!=pid:return 404,{"v":1,"state":"not_found"}
+        try:age=now-float(req["time"])
+        except (KeyError,ValueError,TypeError):return 404,{"v":1,"state":"not_found"}
+        if not 0<=age<=30:return 410,{"v":1,"state":"expired"}
+        result=self.read(self.result_file)
+        state=result.get("state") if result.get("id")==pid else None
+        if not isinstance(state,str) or state not in RESYNC_RESULTS:state="queued" if age<=RESYNC_TTL else "unavailable"
+        return 200,{"v":1,"state":state,"id":pid}
+
 PC_UPDATE_STATES = {"processing","available","up_to_date","installed","failed","busy","unavailable","expired","unconfirmed"}
 PC_UPDATE_TTL = {"check":45,"install":120}
 PC_UPDATE_HASH = re.compile(r"[a-f0-9]{64}\Z")
@@ -285,7 +335,7 @@ class PcUpdateQueue:
         return 200,out
 
 def make_server(root=ROOT, port=8782, enable_ping=False,enable_updates=False):
-    key=token(root); pings=PingQueue(root);updates=PcUpdateQueue(root)
+    key=token(root);pings=PingQueue(root);updates=PcUpdateQueue(root);resync=ResyncQueue(root)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def authorized(self):
@@ -296,16 +346,19 @@ def make_server(root=ROOT, port=8782, enable_ping=False,enable_updates=False):
             self.send_response(code);self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(body)));self.end_headers();self.wfile.write(body)
         def do_GET(self):
-            if self.path!="/v1/status" and not (enable_ping and self.path.startswith("/v1/ping/")) and not (enable_updates and self.path.startswith("/v1/pc-update/")):
+            if self.path!="/v1/status" and not self.path.startswith("/v1/resync/") and not (enable_ping and self.path.startswith("/v1/ping/")) and not (enable_updates and self.path.startswith("/v1/pc-update/")):
                 self.send_error(404);return
             if not self.authorized():self.send_error(401);return
             if self.path=="/v1/status":self.send_json(200,status(root))
+            elif self.path.startswith("/v1/resync/"):
+                code,value=resync.get(self.path[len("/v1/resync/"):]);self.send_json(code,value)
             elif self.path.startswith("/v1/ping/"):
                 code,value=pings.get(self.path[len("/v1/ping/"):]);self.send_json(code,value)
             else:
                 code,value=updates.get(self.path[len("/v1/pc-update/"):]);self.send_json(code,value)
         def do_POST(self):
-            if enable_ping and self.path=="/v1/ping":kind="ping"
+            if self.path=="/v1/resync":kind="resync"
+            elif enable_ping and self.path=="/v1/ping":kind="ping"
             elif enable_updates and self.path=="/v1/pc-update/check":kind="check"
             elif enable_updates and self.path.startswith("/v1/pc-update/install/"):kind="install"
             else:self.send_error(404);return
@@ -313,7 +366,8 @@ def make_server(root=ROOT, port=8782, enable_ping=False,enable_updates=False):
             # Empty requests. Installation is bound to the exact signed manifest
             # returned by a preceding check, not an arbitrary URL or command.
             if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length","0")!="0":self.send_error(400);return
-            if kind=="ping":code,value=pings.submit()
+            if kind=="resync":code,value=resync.submit()
+            elif kind=="ping":code,value=pings.submit()
             elif kind=="check":code,value=updates.submit("check")
             else:
                 parts=self.path[len("/v1/pc-update/install/"):].split("/")

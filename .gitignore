@@ -22,3 +22,6 @@ pc-update-request.json
 pc-update-result.json
 pc-release.json
 pc-update-manager.json
+resync-request.json
+resync-result.json
+watcher-health/

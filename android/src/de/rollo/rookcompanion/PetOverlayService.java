@@ -30,21 +30,25 @@ public final class PetOverlayService extends Service {
  private final Runnable singleTap=()->{firstTap=-1;checkPcOnTap();};private int switchEpoch;private boolean switchBusy;
  private String pcCaption="";private boolean captionShown;
  private PetModel.State pcState=PetModel.State.IDLE;private boolean pcBusy,pcCheckRequested;private int pcEpoch,pcFailures;
+ private final ResyncPolicy.Pending resyncRequests=new ResyncPolicy.Pending();
  static volatile String pcConnection="Not connected";
  private final Runnable pcPoll=new Runnable(){public void run(){
   if(!attached||!screen||!prefs.getBoolean("pc_status",false)||pcBusy)return;
   String url=prefs.getString("pc_url",""),key=prefs.getString("pc_token","");
-  if(!PcStatusClient.valid(url,key)){pcConnection="Pair with PC first";pcCaption="Pair first";applyCaption();finishPcCheck("Pair with PC first");return;}
-  int epoch=pcEpoch;pcBusy=true;pcIo.execute(()->{
+  if(!PcStatusClient.valid(url,key)){resyncRequests.reset();pcConnection="Pair with PC first";pcCaption="Pair first";applyCaption();finishPcCheck("Pair with PC first");return;}
+  int epoch=pcEpoch;boolean resync=resyncRequests.begin();pcBusy=true;pcIo.execute(()->{
+   // A tap asks the PC watcher to sample immediately, then fetches the real
+   // combined status even when an older/unavailable watcher cannot answer.
+   String outcome="unavailable";if(resync)try{outcome=PcStatusClient.resync(url,key);}catch(Exception ignored){}
    PcStatusClient.Result state=null;try{state=PcStatusClient.fetch(url,key);}catch(Exception ignored){}
-   PcStatusClient.Result result=state;h.post(()->{pcBusy=false;if(!attached)return;
+   PcStatusClient.Result result=state;String refresh=outcome;h.post(()->{pcBusy=false;if(resync)resyncRequests.finish();if(!attached)return;
     if(epoch==pcEpoch&&screen&&prefs.getBoolean("pc_status",false)){
      pcConnected=result!=null;pcConnection=result==null?"PC unavailable; retrying":"Connected to PC";pcFailures=result==null?Math.min(5,pcFailures+1):0;
      PetModel.State previous=pcState;pcState=result==null?PetModel.State.IDLE:result.state;pcCaption=result==null?"PC offline":result.caption;applyCaption();
      if(previous!=pcState){attentionDismissed=false;wakePet();}
      if(pcState!=PetModel.State.IDLE&&walk&&!touching)endWalk();
      if(pcState==PetModel.State.WAITING&&previous!=pcState)pet.clearTemporary();
-     updateAttention();finishPcCheck(PetModel.pcCheckLabel(result==null?null:result.state));
+     updateAttention();if(resync)finishPcCheck(ResyncPolicy.label(result==null?null:result.state,refresh));
      if(!touching&&!walk){pet.setBase(demo());boolean reacted=false;
       if(result!=null&&pcState!=PetModel.State.WAITING&&result.reaction!=null&&!result.reactionId.isEmpty()&&!result.reactionId.equals(prefs.getString("last_reaction_id",""))){
        prefs.edit().putString("last_reaction_id",result.reactionId).apply();wakePet();pet.play(result.reaction,3);reacted=true;
@@ -52,13 +56,13 @@ public final class PetOverlayService extends Service {
       if(!reacted&&pcState==PetModel.State.FINISHED&&previous!=pcState)pet.play(PetModel.State.FINISHED,3);
      }
     }
-    schedulePc(pcFailures==0?3000:Math.min(60000,3000L<<pcFailures));
+    schedulePc(resyncRequests.waiting()?0:pcFailures==0?3000:Math.min(60000,3000L<<pcFailures));
    });
   });
  }};
  private void schedulePc(long delay){h.removeCallbacks(pcPoll);if(attached&&screen&&prefs.getBoolean("pc_status",false)&&!pcBusy)h.postDelayed(pcPoll,delay);}
  private void finishPcCheck(String message){if(pcCheckRequested){pcCheckRequested=false;if(screen&&attached)Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}}
- private void checkPcOnTap(){if(prefs.getBoolean("pc_status",false)){pcCheckRequested=true;schedulePc(0);}}
+ private void checkPcOnTap(){if(prefs.getBoolean("pc_status",false)){pcCheckRequested=true;pcFailures=0;resyncRequests.request();schedulePc(0);}}
  private void handleTap(){
   boolean linked=prefs.getBoolean("pc_status",false);
   pet.play(linked||random.nextBoolean()?PetModel.State.WAVE:PetModel.State.JUMP,1);
@@ -89,7 +93,7 @@ public final class PetOverlayService extends Service {
    fit(false);layout.x=PetModel.clamp(center-layout.width/2,maxX);layout.y=PetModel.clamp(top,maxY);move();
   }else if(show==captionShown)pet.setCaption(show?pcCaption:"");
  }
- private void resetPc(){idleAt=SystemClock.uptimeMillis();scheduleSleep();pcCaption="";pcCheckRequested=false;pcEpoch++;pcState=PetModel.State.IDLE;pcConnected=false;attentionDismissed=false;updateAttention();pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(attached)applyCaption();if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
+ private void resetPc(){idleAt=SystemClock.uptimeMillis();scheduleSleep();pcCaption="";pcCheckRequested=false;resyncRequests.reset();pcEpoch++;pcState=PetModel.State.IDLE;pcConnected=false;attentionDismissed=false;updateAttention();pcFailures=0;pcConnection=prefs.getBoolean("pc_status",false)?"Connecting to PC":"PC status off";if(attached)applyCaption();if(pet!=null&&!touching&&!walk)pet.setBase(demo());schedulePc(0);}
  private int maxX,maxY,downX,downY;private float rawX,rawY;private long walkAt;private int walkFrom,walkTo;
  private final Handler h=new Handler(Looper.getMainLooper());private final Random random=new Random();
  private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -116,7 +120,7 @@ public final class PetOverlayService extends Service {
  private final SharedPreferences.OnSharedPreferenceChangeListener settings=(p,k)->h.post(()->{if(attached){if("size".equals(k)){endWalk();fit(true);}if("atlas_revision".equals(k))pet.reload();if("pc_status".equals(k)||"pc_url".equals(k)||"pc_token".equals(k))resetPc();if("attention_bubble".equals(k))updateAttention();if("status_caption".equals(k)){endWalk();applyCaption();}if("pet_sleep".equals(k)){wakePet();endWalk();}if("demo".equals(k)||"animate".equals(k)||"roam".equals(k)){wakePet();endWalk();applySettings();}}});
  private final BroadcastReceiver display=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   screen=Intent.ACTION_SCREEN_ON.equals(i.getAction());if(pet!=null)pet.setRenderEnabled(screen);
-  if(!screen){firstTap=-1;h.removeCallbacks(singleTap);pcCheckRequested=false;switchEpoch++;switchBusy=false;h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(sleepCheck);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{wakePet();scheduleRoam();schedulePc(0);}
+  if(!screen){firstTap=-1;h.removeCallbacks(singleTap);pcCheckRequested=false;resyncRequests.reset();switchEpoch++;switchBusy=false;h.removeCallbacks(hold);touching=false;dragging=false;holdFired=false;h.removeCallbacks(roam);h.removeCallbacks(sleepCheck);h.removeCallbacks(pcPoll);pcConnected=false;removeAttention();endWalk();}else{wakePet();scheduleRoam();schedulePc(0);}
  }};
  @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
   NotificationManager nm=getSystemService(NotificationManager.class);
