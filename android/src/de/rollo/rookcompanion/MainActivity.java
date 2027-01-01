@@ -107,10 +107,20 @@ public final class MainActivity extends Activity {
   add(options,text("Pin a shortcut using your pet or your own picture. The app drawer keeps the default icon.",12,MUTED,false),-2,5);
   LinearLayout behavior=section("Behavior & gestures","Roaming, sleep and tap actions");
   Switch roam=toggle("Gentle roaming","roam",false);add(behavior,roam,-2,3);roam.setMinHeight(dp(48));
-  Switch sleep=toggle("Sleep after 2 minutes idle","pet_sleep",true);add(behavior,sleep,-2,3);sleep.setMinHeight(dp(48));
-  Switch autoHide=toggle("Hide after 10 minutes sleeping","auto_hide_sleep",false);add(behavior,autoHide,-2,3);autoHide.setMinHeight(dp(48));
-  autoHide.setEnabled(sleep.isChecked());autoHide.setAlpha(sleep.isChecked()?1f:.5f);
-  sleep.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("pet_sleep",on).apply();autoHide.setEnabled(on);autoHide.setAlpha(on?1f:.5f);});
+  add(behavior,text("IDLE & SLEEP",11,ACCENT,true),-2,10);
+  Switch sleep=toggle("Sleep when idle","pet_sleep",true);add(behavior,sleep,-2,3);sleep.setMinHeight(dp(48));
+  Button idleTimer=durationButton("Idle before sleep",PetVisibilityPolicy.IDLE_SECONDS,PetVisibilityPolicy.DEFAULT_IDLE_SECONDS);
+  add(behavior,idleTimer,-2,2);
+  Switch autoHide=toggle("Auto-hide while sleeping","auto_hide_sleep",false);add(behavior,autoHide,-2,8);autoHide.setMinHeight(dp(48));
+  Button hideTimer=durationButton("Sleep before hiding",PetVisibilityPolicy.HIDE_SECONDS,PetVisibilityPolicy.DEFAULT_HIDE_SECONDS);
+  add(behavior,hideTimer,-2,2);
+  Runnable timerControls=()->{
+   boolean on=sleep.isChecked();
+   enabled(idleTimer,on);enabled(autoHide,on);enabled(hideTimer,on&&autoHide.isChecked());
+  };
+  timerControls.run();
+  sleep.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("pet_sleep",on).apply();timerControls.run();});
+  autoHide.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("auto_hide_sleep",on).apply();timerControls.run();});
   add(behavior,text("New PC activity or enabled ChatGPT notifications reveal an auto-hidden pet. Hide pet stops monitoring.",12,MUTED,false),-2,4);
   add(behavior,text("TAP ACTIONS",11,ACCENT,true),-2,12);
   Switch ping=toggle("Double-tap to refresh Dot status","double_tap_ping",false);add(behavior,ping,-2,3);ping.setMinHeight(dp(48));
@@ -224,6 +234,38 @@ public final class MainActivity extends Activity {
     .setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();return;
   }
   UpdateCoordinator.download(this,r);
+ }
+ private void enabled(View view,boolean enabled){view.setEnabled(enabled);view.setAlpha(enabled?1f:.5f);}
+ private String durationText(String title,String key,int fallback){return title+": "+PetVisibilityPolicy.durationLabel(prefs.getInt(key,fallback));}
+ private Button durationButton(String title,String key,int fallback){
+  Button result=button(durationText(title,key,fallback),false);result.setMinHeight(dp(48));
+  result.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);result.setPadding(dp(13),dp(8),dp(13),dp(8));
+  result.setOnClickListener(v->{
+   int current=PetVisibilityPolicy.boundedSeconds(prefs.getInt(key,fallback));
+   LinearLayout dialogBody=new LinearLayout(this);dialogBody.setOrientation(1);dialogBody.setPadding(dp(20),dp(10),dp(20),0);
+   add(dialogBody,text("Choose a duration from 5 seconds to 120 minutes.",13,MUTED,false),-2,0);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+   NumberPicker minutes=new NumberPicker(this);minutes.setMinValue(0);minutes.setMaxValue(PetVisibilityPolicy.MAX_SECONDS/60);minutes.setWrapSelectorWheel(false);minutes.setValue(current/60);minutes.setContentDescription("Minutes");
+   NumberPicker seconds=new NumberPicker(this);seconds.setMinValue(0);seconds.setMaxValue(59);seconds.setWrapSelectorWheel(false);seconds.setValue(current%60);seconds.setContentDescription("Seconds");
+   LinearLayout minColumn=new LinearLayout(this);minColumn.setOrientation(1);minColumn.setGravity(Gravity.CENTER);
+   TextView minLabel=text("Minutes",13,FG,true);minLabel.setGravity(Gravity.CENTER);add(minColumn,minLabel,-2,5);minColumn.addView(minutes,new LinearLayout.LayoutParams(-2,-2));
+   LinearLayout secColumn=new LinearLayout(this);secColumn.setOrientation(1);secColumn.setGravity(Gravity.CENTER);
+   TextView secLabel=text("Seconds",13,FG,true);secLabel.setGravity(Gravity.CENTER);add(secColumn,secLabel,-2,5);secColumn.addView(seconds,new LinearLayout.LayoutParams(-2,-2));
+   row.addView(minColumn,new LinearLayout.LayoutParams(0,-2,1));row.addView(secColumn,new LinearLayout.LayoutParams(0,-2,1));add(dialogBody,row,-2,5);
+   TextView error=text("",13,0xffffa7a7,false);add(dialogBody,error,-2,3);error.setVisibility(View.GONE);
+   AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(dialogBody).setNegativeButton("Cancel",null).setNeutralButton("Default",null).setPositiveButton("Save",null).create();
+   dialog.setOnShowListener(d->{
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(b->{minutes.clearFocus();seconds.clearFocus();minutes.setValue(fallback/60);seconds.setValue(fallback%60);error.setVisibility(View.GONE);});
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+     minutes.clearFocus();seconds.clearFocus();
+     int value=minutes.getValue()*60+seconds.getValue();
+     if(!PetVisibilityPolicy.validSeconds(value)){error.setText("Enter 5 seconds to 120 minutes.");error.setVisibility(View.VISIBLE);return;}
+     prefs.edit().putInt(key,value).apply();result.setText(durationText(title,key,fallback));dialog.dismiss();
+    });
+   });
+   dialog.show();
+  });
+  return result;
  }
  private Switch toggle(String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(FG);s.setTextSize(15);s.setPadding(0,0,dp(5),0);s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean(key,on).apply());return s;}
  private void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/webp"});startActivityForResult(i,4);}

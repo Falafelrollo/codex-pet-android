@@ -35,13 +35,13 @@ The main screen keeps the pet preview and Show/Hide controls visible. Expand the
 | Attention bubble | Tap to open ChatGPT when the PC reports Waiting |
 | Small status caption | Optional compact pill only when there is extra information, such as Using browser or PC offline; hidden for basic animation states |
 | Animation preview | Try all 18 animation states manually |
-| Sleep after 2 minutes idle | Optional local sleeping animation; wakes on touch, notifications or detected PC activity |
-| Hide after 10 minutes sleeping | Optional automatic hide after 12 minutes idle in total; reveals on genuine activity or Show now |
+| Sleep when idle | Optional sleeping animation after the adjustable idle period (default 2 minutes) |
+| Auto-hide while sleeping | Optional hide after an adjustable sleep period (default 10 minutes); reveals on genuine activity or Show now |
 | Persistent notification | Open settings or hide the pet |
 
 The default launcher icon is an original blue robot. The optional **My pet** home-screen shortcut uses your imported sprite or a separate image. It is an additional shortcut, not a replacement for the installed APK icon: Android launchers may display a small app badge. The app drawer keeps the default icon. To remove an unwanted shortcut, remove it from the home screen rather than uninstalling the app.
 
-Enable **Hide after 10 minutes sleeping** under **Behavior & gestures** to let the companion disappear after the normal two-minute idle period plus ten minutes of sleep. This detaches the overlay and stops drawing, while the foreground service continues listening for enabled ChatGPT notifications and polling the paired PC when the phone screen is on. A new qualifying notification or genuine PC activity/reaction reveals the pet again. Waiting and ongoing work stay visible; an idle response or lost connection alone does not wake a hidden pet. Use **Show now** in the app or foreground notification for manual recovery; explicit **Hide pet** stops the service and its polling until you start it again. The option is off by default and requires Sleep to be enabled.
+Under **Behavior & gestures**, enable **Sleep when idle** and optionally **Auto-hide while sleeping**. Tap **Idle before sleep** or **Sleep before hiding** to choose a duration from 5 seconds to 120 minutes (defaults: 2 and 10 minutes). The two intervals are consecutive: at the defaults, the pet disappears after 12 minutes of idle time. Changes apply to the current idle period without restarting the companion. This detaches the overlay and stops drawing, while the foreground service continues listening for enabled ChatGPT notifications and polling the paired PC when the phone screen is on. A new qualifying notification or genuine PC activity/reaction reveals the pet again. Waiting and ongoing work stay visible; an idle response or lost connection alone does not wake a hidden pet. Use **Show now** in the app or foreground notification for manual recovery; explicit **Hide pet** stops the service and its polling until you start it again. The option is off by default and requires Sleep to be enabled.
 
 Android can hide overlays on sensitive screens. The app respects that behavior.
 

@@ -22,8 +22,9 @@ final class PetModel {
   if("Compacting context".equals(activity))return State.COMPACTING;
   return state;
  }
- static final long SLEEP_AFTER_MS=120000;
- static boolean shouldSleep(boolean enabled,boolean eligible,boolean screen,long idleMs){return enabled&&eligible&&screen&&idleMs>=SLEEP_AFTER_MS;}
+ static final long SLEEP_AFTER_MS=PetVisibilityPolicy.DEFAULT_IDLE_SECONDS*1000L;
+ static boolean shouldSleep(boolean enabled,boolean eligible,boolean screen,long idleMs){return shouldSleep(enabled,eligible,screen,idleMs,PetVisibilityPolicy.DEFAULT_IDLE_SECONDS);}
+ static boolean shouldSleep(boolean enabled,boolean eligible,boolean screen,long idleMs,int idleSeconds){return enabled&&eligible&&screen&&idleMs>=PetVisibilityPolicy.millis(idleSeconds);}
  static int frame(State state,long elapsed){
   if(elapsed<0)elapsed=0;
   if(state==State.IDLE){long duration=0;for(int t:IDLE_TIMING)duration+=t;long t=elapsed%duration;
