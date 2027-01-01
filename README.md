@@ -13,19 +13,22 @@ Your pet floats over your other apps, reacts to ChatGPT notifications and can fo
 Requires Android 8 (API 26) or newer. No PC connection or API key is required to use the floating pet. You do need a compatible sprite sheet: the download does not contain pet artwork.
 
 1. Download and install the APK. Android may ask you to allow installation from the browser or file manager you used.
-2. Open **Codex Pet Companion** and choose **Import pet sprite sheet**. Select a compatible transparent PNG or WebP that you have permission to use.
-3. Tap **Show pet over apps** and grant the Android display-over-other-apps permission when requested.
-4. Return to the app and tap **Show pet over apps** again. Allow the foreground notification if Android asks, so you can easily hide the pet.
+2. Open **Codex Pet Companion** and open **Appearance → Import pet sprite sheet** (or tap **Choose pet**). Select a compatible transparent PNG or WebP that you have permission to use.
+3. Tap **Show pet** and grant the Android display-over-other-apps permission when requested.
+4. Return to the app and tap **Show pet** again. Allow the foreground notification if Android asks, so you can easily hide the pet.
 
 ### Meet your companion
+
+The main screen keeps the pet preview and Show/Hide controls visible. Expand the relevant settings section for appearance, behavior, PC status, notifications, updates, or privacy. Animation preview is available directly below the pet.
 
 | Control | What it does |
 | --- | --- |
 | Tap the pet | Wave or jump; with PC status enabled, resync the desktop watcher and show the actual current PC status |
-| Double tap (opt-in) | Request one fixed Dot status refresh via the selected open chat and paired PC; never send arbitrary text |
+| Double tap (opt-in) | Enable in Behavior & gestures to request one fixed Dot status refresh via the selected open chat and paired PC; never send arbitrary text |
 | Drag | Move it anywhere on the screen |
 | Long press | Open ChatGPT; optionally switch back to the last app when ChatGPT is already foreground. Turn off **Hold pet to open ChatGPT** to hide instead |
-| Appearance | Adjust size, animation and gentle roaming |
+| Appearance | Adjust pet size, animation, sprite sheet and home-screen icon |
+| Behavior & gestures | Adjust roaming, sleep, automatic hiding and the long-press action |
 | Use my pet as home-screen icon | Pin a shortcut using your imported sprite |
 | Import custom home-screen icon | Import a PNG, JPEG or WebP (up to 5 MB) and pin it as a shortcut |
 | Use imported home-screen icon | Reapply a previously imported picture |
@@ -38,7 +41,7 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 
 The default launcher icon is an original blue robot. The optional **My pet** home-screen shortcut uses your imported sprite or a separate image. It is an additional shortcut, not a replacement for the installed APK icon: Android launchers may display a small app badge. The app drawer keeps the default icon. To remove an unwanted shortcut, remove it from the home screen rather than uninstalling the app.
 
-Enable **Hide after 10 minutes sleeping** under Appearance to let the companion disappear after the normal two-minute idle period plus ten minutes of sleep. This detaches the overlay and stops drawing, while the foreground service continues listening for enabled ChatGPT notifications and polling the paired PC when the phone screen is on. A new qualifying notification or genuine PC activity/reaction reveals the pet again. Waiting and ongoing work stay visible; an idle response or lost connection alone does not wake a hidden pet. Use **Show now** in the app or foreground notification for manual recovery; explicit **Hide pet** stops the service and its polling until you start it again. The option is off by default and requires Sleep to be enabled.
+Enable **Hide after 10 minutes sleeping** under **Behavior & gestures** to let the companion disappear after the normal two-minute idle period plus ten minutes of sleep. This detaches the overlay and stops drawing, while the foreground service continues listening for enabled ChatGPT notifications and polling the paired PC when the phone screen is on. A new qualifying notification or genuine PC activity/reaction reveals the pet again. Waiting and ongoing work stay visible; an idle response or lost connection alone does not wake a hidden pet. Use **Show now** in the app or foreground notification for manual recovery; explicit **Hide pet** stops the service and its polling until you start it again. The option is off by default and requires Sleep to be enabled.
 
 Android can hide overlays on sensitive screens. The app respects that behavior.
 
@@ -56,7 +59,7 @@ Both integrations are optional and can be used together. The companion still wor
 ### 1. Phone notifications
 
 1. Open Codex Pet Companion.
-2. Turn on **React to ChatGPT notifications**.
+2. Open **Notifications** and turn on **React to ChatGPT notifications**.
 3. Open Android's **Notification access** settings and allow Codex Pet Companion.
 4. Show the pet and keep ChatGPT notifications enabled. New qualifying ChatGPT notifications trigger a wave.
 
@@ -80,7 +83,7 @@ flowchart LR
 2. Sign in on both devices with the same Tailscale account and connect to the same private tailnet. Accept the Android VPN permission request, and leave Tailscale connected while using PC status.
 3. Set up the [PC status bridge](pc/README.md) on Windows, optionally using the [Windows tray manager](pc/tray/README.md).
 4. Review and trust the companion lifecycle hooks in **Codex Settings → Hooks**.
-5. Transfer the private pairing JSON to your phone. In the app, select **Import PC pairing file**.
+5. Transfer the private pairing JSON to your phone. In the app, open **PC Codex status** and select **Import PC pairing file**.
 6. Enable **Follow PC Codex status** and show the pet. The PC must be online and reachable through Tailscale.
 
 Tailscale is not needed for standalone pet mode or phone-only ChatGPT notification reactions.
@@ -101,13 +104,13 @@ The bridge sends coarse status and optional short activity descriptions. Detaile
 
 ## Updating
 
-Open Codex Pet Companion and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, the app verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
+Open Codex Pet Companion open **Updates**, and tap **Check GitHub for updates**. If a newer release is available, choose to download it. Before opening Android's installer, the app verifies the APK's size, SHA-256 hash, package identity and signing certificate against the current installation. Confirm the installation in Android.
 
 Existing installs from the earlier Rook Companion releases can update in place. Both APK names in older releases are kept compatible; the `Rook-Companion.apk` asset is an identical compatibility alias. Download `Codex-Pet-Companion.apk` for a new installation. Your imported sprite, custom shortcut image, settings and pairing are preserved when you install a correctly signed update over the existing app. If a browser download gets stuck, try another browser or download from the [release page](https://github.com/Falafelrollo/codex-pet-android/releases/latest).
 
 ### Optional PC updates
 
-Android v0.14 and newer offer **Check PC bridge for updates** when paired. Install the [Windows tray manager](pc/tray/README.md), explicitly enable phone-requested signed PC updates, and keep the tray manager running. The phone asks before installing a specific verified version; the PC manager updates only the paired Rook bridge/watcher scripts, not the tray executable or unrelated apps. See the [security and update details](pc/tray/README.md#signed-pc-script-updates-from-the-android-app).
+Android v0.14 and newer offer **Check PC bridge for updates** when paired (under **Updates** from v0.19). Install the [Windows tray manager](pc/tray/README.md), explicitly enable phone-requested signed PC updates, and keep the tray manager running. The phone asks before installing a specific verified version; the PC manager updates only the paired Rook bridge/watcher scripts, not the tray executable or unrelated apps. See the [security and update details](pc/tray/README.md#signed-pc-script-updates-from-the-android-app).
 
 ## Sprite sheets
 
@@ -126,7 +129,7 @@ The project does not package or redistribute OpenAI's built-in sprite artwork. S
 
 ## Switch between ChatGPT and the previous app
 
-Under **Appearance**, keep **Hold pet to open ChatGPT** enabled and turn on **Switch back to previous app**. Choose **Allow Usage Access**, grant access for Codex Pet Companion in Android Settings, and return. While using another app, hold the pet to open ChatGPT; hold again in ChatGPT to return to the most recently foregrounded launchable app. Android may reopen an app at its launcher screen if it no longer has a retained task. The attention bubble always opens ChatGPT, never switches away.
+Under **Behavior & gestures**, keep **Hold pet to open ChatGPT** enabled and turn on **Switch back to previous app**. Choose **Allow Usage Access**, grant access for Codex Pet Companion in Android Settings, and return. While using another app, hold the pet to open ChatGPT; hold again in ChatGPT to return to the most recently foregrounded launchable app. Android may reopen an app at its launcher screen if it no longer has a retained task. The attention bubble always opens ChatGPT, never switches away.
 
 This feature is optional and uses no accessibility service. Without Usage Access, holding the pet continues to open ChatGPT as before.
 
@@ -152,7 +155,7 @@ No Android accessibility service, screen capture, broad storage, microphone or c
 | PC status does not change | Check that the companion hooks are trusted in Codex Settings and the paired PC is running a native Codex task that emits those hooks. A ChatGPT chat alone will not change native PC status. |
 | Attention bubble is missing | Enable Attention bubble under PC Codex status and check the connection. A current Waiting event is required. |
 | Home-screen icon is duplicated or badged | The custom icon is an Android pinned shortcut. The original app icon remains; remove the shortcut if you prefer the default. |
-| No ChatGPT launch on long press | Check that the official ChatGPT Android app is installed and Hold pet to open ChatGPT is enabled under Appearance. |
+| No ChatGPT launch on long press | Check that the official ChatGPT Android app is installed and Hold pet to open ChatGPT is enabled under Behavior & gestures. |
 | Hook timeout warning | Codex may cap SessionEnd and Interrupt hooks at three seconds. The short companion hooks can use that limit. |
 | APK download hangs | Open the release page in another browser. For future releases use the in-app updater. |
 
