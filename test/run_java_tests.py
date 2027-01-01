@@ -15,7 +15,7 @@ def executable(name):
         return name
     return str(args.jdk_bin/(name+".exe" if os.name=="nt" else name))
 
-policies=["PetModel","NotificationPolicy","UpdatePolicy","PcPairingPolicy","AttentionPolicy",
+policies=["PetModel","PetVisibilityPolicy","NotificationPolicy","UpdatePolicy","PcPairingPolicy","AttentionPolicy",
           "GesturePolicy","PingFeedback","PingWaitPolicy","ResyncPolicy","PcUpdateWaitPolicy","AppSwitchPolicy","UpdateSession"]
 tests=sorted((root/"test").glob("*Test.java"))
 with tempfile.TemporaryDirectory(prefix="rook-java-tests-") as work:

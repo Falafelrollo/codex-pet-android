@@ -42,6 +42,10 @@ public final class MainActivity extends Activity {
   Switch animate=toggle("Animate pet","animate",true);animate.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("animate",on).apply();preview.setAnimate(on);});add(options,animate,48,3);
   Switch roam=toggle("Gentle roaming","roam",false);add(options,roam,48,3);
   Switch sleep=toggle("Sleep after 2 minutes idle","pet_sleep",true);add(options,sleep,48,3);
+  Switch autoHide=toggle("Hide after 10 minutes sleeping","auto_hide_sleep",false);add(options,autoHide,48,3);
+  autoHide.setEnabled(sleep.isChecked());autoHide.setAlpha(sleep.isChecked()?1f:.5f);
+  sleep.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("pet_sleep",on).apply();autoHide.setEnabled(on);autoHide.setAlpha(on?1f:.5f);});
+  add(options,text("The pet reappears on new PC activity or ChatGPT notifications while the companion is running. Show now brings it back manually; Hide pet stops the service.",12,MUTED,false),-2,4);
   holdAction=toggle("Hold pet to open ChatGPT","hold_opens_chatgpt",true);add(options,holdAction,48,3);
   add(options,text("Turn off to make a long press hide the pet instead.",12,MUTED,false),-2,4);
   switchBack=toggle("Switch back to previous app",AppSwitch.ENABLED,false);add(options,switchBack,48,3);
@@ -220,8 +224,8 @@ public final class MainActivity extends Activity {
  private void launchPet(){try{startForegroundService(new Intent(this,PetOverlayService.class).setAction(PetOverlayService.SHOW));}catch(Exception e){Toast.makeText(this,"Could not start the pet. Check overlay permission.",Toast.LENGTH_LONG).show();}}
  private void refresh(){
   boolean has=SpriteAtlas.get(this)!=null,allowed=Settings.canDrawOverlays(this),running=PetOverlayService.running;
-  status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?"Pet is floating":allowed?"Ready to show":"Overlay permission needed");
-  show.setText(!has?"Choose pet":!allowed?"Allow overlay":"Show pet");show.setEnabled(!importing&&!running);hide.setEnabled(running);importButton.setEnabled(!importing);
+  status.setText(importing?"Importing sprite sheet...":!has?"Import a pet sprite sheet":running?(PetOverlayService.autoHidden?"Pet hidden · watching for activity":"Pet is floating"):allowed?"Ready to show":"Overlay permission needed");
+  show.setText(!has?"Choose pet":!allowed?"Allow overlay":running&&PetOverlayService.autoHidden?"Show now":"Show pet");show.setEnabled(!importing&&(!running||PetOverlayService.autoHidden));hide.setEnabled(running);importButton.setEnabled(!importing);
   if(switchBack!=null){
    boolean holdOn=prefs.getBoolean("hold_opens_chatgpt",true),switchOn=prefs.getBoolean(AppSwitch.ENABLED,false),granted=AppSwitch.allowed(this);
    switchBack.setEnabled(holdOn);usageAccess.setVisibility(holdOn&&switchOn&&!granted?View.VISIBLE:View.GONE);

@@ -33,9 +33,12 @@ Requires Android 8 (API 26) or newer. No PC connection or API key is required to
 | Small status caption | Optional compact pill only when there is extra information, such as Using browser or PC offline; hidden for basic animation states |
 | Animation preview | Try all 18 animation states manually |
 | Sleep after 2 minutes idle | Optional local sleeping animation; wakes on touch, notifications or detected PC activity |
+| Hide after 10 minutes sleeping | Optional automatic hide after 12 minutes idle in total; reveals on genuine activity or Show now |
 | Persistent notification | Open settings or hide the pet |
 
 The default launcher icon is an original blue robot. The optional **My pet** home-screen shortcut uses your imported sprite or a separate image. It is an additional shortcut, not a replacement for the installed APK icon: Android launchers may display a small app badge. The app drawer keeps the default icon. To remove an unwanted shortcut, remove it from the home screen rather than uninstalling the app.
+
+Enable **Hide after 10 minutes sleeping** under Appearance to let the companion disappear after the normal two-minute idle period plus ten minutes of sleep. This detaches the overlay and stops drawing, while the foreground service continues listening for enabled ChatGPT notifications and polling the paired PC when the phone screen is on. A new qualifying notification or genuine PC activity/reaction reveals the pet again. Waiting and ongoing work stay visible; an idle response or lost connection alone does not wake a hidden pet. Use **Show now** in the app or foreground notification for manual recovery; explicit **Hide pet** stops the service and its polling until you start it again. The option is off by default and requires Sleep to be enabled.
 
 Android can hide overlays on sensitive screens. The app respects that behavior.
 
