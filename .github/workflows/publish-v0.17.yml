@@ -1,0 +1,93 @@
+name: Publish v0.17 and signed PC channel
+on:
+  push:
+    branches: [release/v0.17]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 928948ba8c73e2fe5a7a7ee080d4c7896c22b088
+          persist-credentials: false
+      - name: Verify and publish exact release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$false
+          $source='928948ba8c73e2fe5a7a7ee080d4c7896c22b088'
+          if((git rev-parse HEAD) -ne $source -or (git rev-parse 'HEAD^{tree}') -ne '566eb9024be22b5f9be843da0b3b5ba07e627ef1'){throw 'Source tree mismatch'}
+          function FetchBlob($sha,$dest,$digest,$size) {
+            $data=gh api "repos/$($env:GITHUB_REPOSITORY)/git/blobs/$sha" --jq .content
+            if($LASTEXITCODE -ne 0){throw 'Git blob download failed'}
+            [IO.File]::WriteAllBytes((Join-Path (Get-Location) $dest),[Convert]::FromBase64String(($data -join "")))
+            if((Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $digest -or (Get-Item $dest).Length -ne $size){throw "Asset mismatch: $dest"}
+          }
+          FetchBlob e43fdee5712470207768e994b2c3987d07f3b02f 'Codex-Pet-Companion.apk' '132d2f79aeda1938faf2165bea1715fac8a7ee247804ef40e7180c664356408f' 74399
+          FetchBlob 17e6051242c36db53cabac373c30ff98413a30de 'update.json' '17a2775de2bcdf5a425b7867b8f56129d31eaaa142964ca823f3604e4fd93b91' 150
+          FetchBlob 4fe93a945f4c68998325438fe71330485462106f 'Rook-Companion-Tray.exe' '67a5c847baa57b5ad84e0e1c83382acf25a64ebc216dd6743934c56eb9d3fe5b' 123392
+          FetchBlob e62cd356616e5f7551b4803e87f0a688db97598c 'tray-checksum.json' '49fa48eda9b31f3fc8b6649cb5f36d93fc9a6ed82785adf5d57c38bbca65ab40' 166
+          FetchBlob 20ede77e3ba71f7ebf09154215ff1252c97aacb8 'Rook-PC-Update.json' '6f1efa95040807c5fb1200ec066cc0ca75ec9df47ca419fef8f74a26eab2a707' 62521
+          FetchBlob 7ee5fa86525fbf0f2391dc1fbfa7b5f13167041a 'pc-update.json' 'fbe392180f7332d22e48acea67262eadce57dea2843d7ca79eae9f68d8b997d7' 1101
+          Copy-Item -LiteralPath 'Codex-Pet-Companion.apk' -Destination 'Rook-Companion.apk'
+          if((Get-FileHash 'Rook-Companion.apk' -Algorithm SHA256).Hash.ToLowerInvariant() -ne '132d2f79aeda1938faf2165bea1715fac8a7ee247804ef40e7180c664356408f'){throw 'APK alias mismatch'}
+          $app=Get-Content update.json -Raw|ConvertFrom-Json
+          if($app.versionCode -ne 17 -or $app.versionName -ne '0.17' -or $app.size -ne 74399 -or $app.sha256 -ne '132d2f79aeda1938faf2165bea1715fac8a7ee247804ef40e7180c664356408f'){throw 'APK metadata mismatch'}
+          $tray=Get-Content tray-checksum.json -Raw|ConvertFrom-Json
+          if($tray.version -ne '0.2.2' -or $tray.file -ne 'Rook-Companion-Tray.exe' -or $tray.size -ne 123392 -or $tray.sha256 -ne '67a5c847baa57b5ad84e0e1c83382acf25a64ebc216dd6743934c56eb9d3fe5b'){throw 'Tray metadata mismatch'}
+          $c=Get-Content pc-update.json -Raw|ConvertFrom-Json
+          $payload=[Convert]::FromBase64String($c.payload)
+          $sig=[Convert]::FromBase64String($c.signature)
+          $b=[Text.Encoding]::UTF8.GetString($payload)|ConvertFrom-Json
+          if($b.version -ne 17 -or $b.channel -ne 'rook-companion-pc-v1' -or $b.bundleSha256 -ne '6f1efa95040807c5fb1200ec066cc0ca75ec9df47ca419fef8f74a26eab2a707' -or $b.bundleSize -ne 62521){throw 'PC manifest mismatch'}
+          $publicText=Get-Content pc/tray/ReleaseKey.cs -Raw
+          if($publicText -notmatch 'CertificateBase64\s*=\s*"([A-Za-z0-9+/=]+)"'){throw 'Public signing certificate missing'}
+          $certBytes=[Convert]::FromBase64String($Matches[1])
+          $certDigest=[Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($certBytes)).ToLowerInvariant()
+          if($certDigest -ne '597200eebe0618b0cc3c599f4d860701b4d47c765a45a4c01bc977249367db93'){throw 'Unexpected public release certificate'}
+          $cert=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certBytes)
+          $rsa=[System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert)
+          if(-not $rsa.VerifyData($payload,$sig,[System.Security.Cryptography.HashAlgorithmName]::SHA256,[System.Security.Cryptography.RSASignaturePadding]::Pkcs1)){throw 'Invalid PC signature'}
+          $rsa.Dispose();$cert.Dispose()
+          # Verify the exact fixed bundle layout and every signed script hash.
+          $bundle=Get-Content Rook-PC-Update.json -Raw|ConvertFrom-Json
+          $names=@('dot_ping.ps1','dot_status_watcher.ps1','status_bridge.py')
+          if((($bundle.PSObject.Properties.Name|Sort-Object)-join ',') -cne ($names-join ',') -or (($b.files.PSObject.Properties.Name|Sort-Object)-join ',') -cne ($names-join ',')){throw 'Unexpected PC bundle paths'}
+          function NormalizeText([byte[]]$bytes) {
+            $s=[Text.UTF8Encoding]::new($false,$true).GetString($bytes)
+            if($s.Length -gt 0 -and $s[0] -eq [char]0xFEFF){$s=$s.Substring(1)}
+            return $s.Replace(([string][char]13+[char]10),[string][char]10)
+          }
+          foreach($name in $names){
+            $raw=[Convert]::FromBase64String($bundle.PSObject.Properties[$name].Value)
+            $digest=[Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($raw)).ToLowerInvariant()
+            if($raw.Length -le 0 -or $raw.Length -gt 262144 -or $digest -ne $b.files.PSObject.Properties[$name].Value){throw "PC script checksum mismatch: $name"}
+            if((NormalizeText $raw) -cne (NormalizeText ([IO.File]::ReadAllBytes((Join-Path (Get-Location) "pc/$name"))))){throw "PC script/source mismatch: $name"}
+          }
+          # Retain versioned immutable bundles and their signed manifests for rollback.
+          # A retried workflow verifies an existing PC release rather than clobbering it.
+          gh release view pc-v17 --repo $env:GITHUB_REPOSITORY --json tagName 2>$null
+          if($LASTEXITCODE -ne 0){
+            gh release create pc-v17 Rook-PC-Update.json pc-update.json --repo $env:GITHUB_REPOSITORY --target $source --title 'Rook Companion PC scripts v17' --notes 'Immutable signed script bundle and manifest. Single-tap read-only watcher resync, diagnostic sample heartbeat, and bounded Windows lease write/delete recovery.' --latest=false
+            if($LASTEXITCODE -ne 0){throw 'PC bundle publish failed'}
+          }
+          $verify=Join-Path $env:RUNNER_TEMP 'rook-pc-v17-verify'
+          New-Item -ItemType Directory -Path $verify -Force | Out-Null
+          gh release download pc-v17 --repo $env:GITHUB_REPOSITORY --pattern Rook-PC-Update.json --pattern pc-update.json --dir $verify
+          if($LASTEXITCODE -ne 0 -or (Get-FileHash (Join-Path $verify 'Rook-PC-Update.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne $b.bundleSha256 -or (Get-FileHash (Join-Path $verify 'pc-update.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'fbe392180f7332d22e48acea67262eadce57dea2843d7ca79eae9f68d8b997d7'){throw 'Published PC release mismatch'}
+          gh release view pc-channel --repo $env:GITHUB_REPOSITORY --json tagName 2>$null
+          if($LASTEXITCODE -eq 0){gh release upload pc-channel pc-update.json --repo $env:GITHUB_REPOSITORY --clobber}else{
+            gh release create pc-channel pc-update.json --repo $env:GITHUB_REPOSITORY --target $source --title 'Signed Rook Companion PC update channel' --notes 'Stable authenticated update channel for Windows tray managers. Android updates remain on the latest Android release.' --latest=false
+          }
+          if($LASTEXITCODE -ne 0){throw 'PC channel publish failed'}
+          $channelVerify=Join-Path $env:RUNNER_TEMP 'rook-pc-v17-channel'
+          New-Item -ItemType Directory -Path $channelVerify -Force|Out-Null
+          gh release download pc-channel --repo $env:GITHUB_REPOSITORY --pattern pc-update.json --dir $channelVerify
+          if($LASTEXITCODE -ne 0 -or (Get-FileHash (Join-Path $channelVerify 'pc-update.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'fbe392180f7332d22e48acea67262eadce57dea2843d7ca79eae9f68d8b997d7'){throw 'Published channel manifest mismatch'}
+          gh release create v0.17 Codex-Pet-Companion.apk Rook-Companion.apk update.json Rook-Companion-Tray.exe tray-checksum.json LICENSE NOTICE --repo $env:GITHUB_REPOSITORY --target $source --title 'Codex Pet Companion v0.17' --notes 'Single tap now requests a fresh read-only desktop watcher sample and fetches actual PC status. Double tap remains the optional explicit Dot refresh. PC v17 diagnoses no live indicator, missing/ambiguous target and accessibility errors, and recovers from Windows lease sharing conflicts without inventing Working or restarting the tray. Update the PC scripts through the existing signed updater first; older PC bridges retain ordinary status checks. Optional manual Windows tray v0.2.2 adds sample health display; verify the adjacent checksum. No new Android permissions, private art or credentials. Eight Java programs, twelve Python tests, isolated PowerShell race tests and fifty tray assertions passed; both hosted CI jobs passed. Physical phone verification pending.' --latest
+          if($LASTEXITCODE -ne 0){throw 'Android release publish failed'}
