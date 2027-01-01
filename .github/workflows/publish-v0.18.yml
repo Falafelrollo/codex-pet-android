@@ -1,0 +1,66 @@
+name: Publish signed Android v0.18
+on:
+  push:
+    branches: [release/v0.18]
+permissions:
+  contents: read
+concurrency:
+  group: rook-companion-android-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 386bb4b75809859160d0e0c0ca03adbb9421d558
+          persist-credentials: false
+      - name: Verify and publish signed Android assets only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source=386bb4b75809859160d0e0c0ca03adbb9421d558
+          test "$(git rev-parse HEAD)" = "$source"
+          test "$(git rev-parse 'HEAD^{tree}')" = "a75b4e146fce666c1bbf3f719ff16ce3dd73b945"
+          work=$(mktemp -d)
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/81daa1d41bc0f7cae562833e7ced3fa0019cd6e8" --jq .content | base64 --decode > "$work/Codex-Pet-Companion.apk"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/2f07bc72af7ec07cfa300476e3741edfc0c9c172" --jq .content | base64 --decode > "$work/update.json"
+          cp "$work/Codex-Pet-Companion.apk" "$work/Rook-Companion.apk"
+          verify_assets() {
+            (cd "$1" && printf '%s\n' '742372af6aaf74b899656267122de409b0adfaaf0b268d12568ac62ffba52239  Codex-Pet-Companion.apk' '742372af6aaf74b899656267122de409b0adfaaf0b268d12568ac62ffba52239  Rook-Companion.apk' '80ed564bbb13ad47e3a49b651e489adaad1423b471b3db86b1cdd2e9ecd80b32  update.json' | sha256sum -c -)
+            python3 - "$1" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          assert (root / "Codex-Pet-Companion.apk").stat().st_size == 74399
+          assert json.loads((root / "update.json").read_text()) == {
+              "versionCode": 18, "versionName": "0.18", "size": 74399,
+              "sha256": "742372af6aaf74b899656267122de409b0adfaaf0b268d12568ac62ffba52239"}
+          PY
+          }
+          guard_latest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | python3 -c 'import re,sys; v=sys.stdin.read().strip(); m=re.fullmatch(r"v(\d+)\.(\d+)(?:\.(\d+))?",v); assert m and tuple(int(x or 0) for x in m.groups()) <= (0,18,0), "Cannot verify latest or newer Android release already exists"'
+          }
+          verify_assets "$work"
+          guard_latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$source"
+          # Read the stable PC channel before and after; never modify it.
+          pc_before=$(mktemp -d)
+          gh release download pc-channel --repo "$GITHUB_REPOSITORY" --pattern pc-update.json --dir "$pc_before"
+          if ! gh release view v0.18 --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            gh release create v0.18 "$work/Codex-Pet-Companion.apk" "$work/Rook-Companion.apk" "$work/update.json" LICENSE NOTICE --repo "$GITHUB_REPOSITORY" --target "$source" --title 'Codex Pet Companion v0.18' --notes 'Optional automatic hiding after the existing two-minute idle period plus ten minutes of sleep. The overlay window detaches while enabled PC polling and ChatGPT notification reactions continue. Genuine activity reveals the pet again; Show now is available in settings and the foreground notification. Manual Hide pet stops the service. No new permissions or changes to PC v17 or the tray manager. Nine JVM test programs and both hosted CI jobs passed; physical phone validation pending.' --latest=false
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.18" --jq .sha)" = "$source"
+          verify=$(mktemp -d)
+          gh release download v0.18 --repo "$GITHUB_REPOSITORY" --pattern Codex-Pet-Companion.apk --pattern Rook-Companion.apk --pattern update.json --dir "$verify"
+          verify_assets "$verify"
+          guard_latest
+          gh release edit v0.18 --repo "$GITHUB_REPOSITORY" --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v0.18
+          pc_after=$(mktemp -d)
+          gh release download pc-channel --repo "$GITHUB_REPOSITORY" --pattern pc-update.json --dir "$pc_after"
+          cmp "$pc_before/pc-update.json" "$pc_after/pc-update.json"
