@@ -1,0 +1,66 @@
+name: Publish signed Android v0.19
+on:
+  push:
+    branches: [release/v0.19]
+permissions:
+  contents: read
+concurrency:
+  group: rook-companion-android-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3ceaf92ce403b0159ca1aeba86bc1b61c3c16ae1
+          persist-credentials: false
+      - name: Verify and publish signed Android assets only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source=3ceaf92ce403b0159ca1aeba86bc1b61c3c16ae1
+          test "$(git rev-parse HEAD)" = "$source"
+          test "$(git rev-parse 'HEAD^{tree}')" = "a533a2b062a953a87c748786530f33f157b6e5d9"
+          work=$(mktemp -d)
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/bb3dd1a4a4178ce2c748ecc7d28a3f8c207c11af" --jq .content | base64 --decode > "$work/Codex-Pet-Companion.apk"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/f83549a594e72847e861f8e4545873ef170e1335" --jq .content | base64 --decode > "$work/update.json"
+          cp "$work/Codex-Pet-Companion.apk" "$work/Rook-Companion.apk"
+          verify_assets() {
+            (cd "$1" && printf '%s\n' '88e4a4122b962bf3d93566f68040d9d4a0b7b7b01c842265c9025f1d84ba0149  Codex-Pet-Companion.apk' '88e4a4122b962bf3d93566f68040d9d4a0b7b7b01c842265c9025f1d84ba0149  Rook-Companion.apk' '51a1a9ff9b672a31346a54abea4a7d6ce4d54e0d9f47f687d937cf37d308bd08  update.json' | sha256sum -c -)
+            python3 - "$1" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          assert (root / "Codex-Pet-Companion.apk").stat().st_size == 78495
+          assert json.loads((root / "update.json").read_text()) == {
+              "versionCode": 19, "versionName": "0.19", "size": 78495,
+              "sha256": "88e4a4122b962bf3d93566f68040d9d4a0b7b7b01c842265c9025f1d84ba0149"}
+          PY
+          }
+          guard_latest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | python3 -c 'import re,sys; v=sys.stdin.read().strip(); m=re.fullmatch(r"v(\d+)\.(\d+)(?:\.(\d+))?",v); assert m and tuple(int(x or 0) for x in m.groups()) <= (0,19,0), "Cannot verify latest or newer Android release already exists"'
+          }
+          verify_assets "$work"
+          guard_latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$source"
+          # Read the stable PC channel before and after; never modify it.
+          pc_before=$(mktemp -d)
+          gh release download pc-channel --repo "$GITHUB_REPOSITORY" --pattern pc-update.json --dir "$pc_before"
+          if ! gh release view v0.19 --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            gh release create v0.19 "$work/Codex-Pet-Companion.apk" "$work/Rook-Companion.apk" "$work/update.json" LICENSE NOTICE --repo "$GITHUB_REPOSITORY" --target "$source" --title 'Codex Pet Companion v0.19' --notes 'A compact settings screen with collapsible Appearance, Behavior & gestures, PC Codex status, Notifications, Updates and About & privacy sections. The animation preview stays near the pet, app and PC update checks are grouped, and existing settings and pairing are preserved. Adjust idle before sleeping and sleeping before auto-hide independently from 5 seconds to 120 minutes, with the original 2- and 10-minute defaults. Re-evaluates the current idle interval and correctly rearms the timer after PC pairing changes. No new permissions or changes to PC v17 or the tray manager. Nine JVM test programs and both hosted CI jobs passed; physical phone UI validation pending.' --latest=false
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.19" --jq .sha)" = "$source"
+          verify=$(mktemp -d)
+          gh release download v0.19 --repo "$GITHUB_REPOSITORY" --pattern Codex-Pet-Companion.apk --pattern Rook-Companion.apk --pattern update.json --dir "$verify"
+          verify_assets "$verify"
+          guard_latest
+          gh release edit v0.19 --repo "$GITHUB_REPOSITORY" --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v0.19
+          pc_after=$(mktemp -d)
+          gh release download pc-channel --repo "$GITHUB_REPOSITORY" --pattern pc-update.json --dir "$pc_after"
+          cmp "$pc_before/pc-update.json" "$pc_after/pc-update.json"
